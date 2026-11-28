@@ -27,7 +27,7 @@ const nav = p.getByRole('navigation', { name: 'Primary navigation' });
 const tabs = (await nav.getByRole('button').allInnerTexts()).filter((t) => t.trim());
 for (const t of tabs) { await dismissEos(); await nav.getByRole('button', { name: t.trim(), exact: true }).click().catch((e) => console.log('click-fail', String(e.message).split(String.fromCharCode(10)).slice(0,3).join(' | '))); await p.waitForTimeout(500); }
 await dismissEos();
-await p.getByRole('button', { name: /Open student profile/ }).first().click().catch((e) => console.log('click-fail', String(e.message).split(String.fromCharCode(10)).slice(0,3).join(' | ')));
+await p.getByTestId('topnav-profile-button').click().catch((e) => console.log('click-fail', String(e.message).split(String.fromCharCode(10)).slice(0,3).join(' | ')));
 await p.waitForTimeout(800);
 const modal = await p.getByTestId('account-modal').count();
 const viol = await p.evaluate(() => window.__csp);
@@ -38,4 +38,4 @@ console.log('inline scripts', scripts.filter((s) => s.inline).length, 'without n
 console.log('CSP violations:', JSON.stringify(viol));
 console.log('console problems:', JSON.stringify(problems));
 await b.close();
-process.exit(viol.length || problems.some((x) => /Content Security|CSP/i.test(x)) ? 1 : 0);
+process.exit(modal !== 1 || viol.length || problems.some((x) => /Content Security|CSP/i.test(x)) ? 1 : 0);
