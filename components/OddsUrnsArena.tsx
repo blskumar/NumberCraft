@@ -25,7 +25,7 @@ export default function OddsUrnsArena(props: OddsUrnsArenaProps) {
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D8D0C0] bg-white px-3 py-2 text-xs font-semibold text-[#1C232B] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Games Studio
+            Back to Games
           </button>
           <div>
             <p className="font-mono text-[11px] font-semibold text-[#047857]">
@@ -48,7 +48,7 @@ export default function OddsUrnsArena(props: OddsUrnsArenaProps) {
             type="button"
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+            aria-label={soundEnabled ? 'Sound On: mute sound effects' : 'Muted: enable sound effects'}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#D8D0C0] bg-white px-3 py-2 text-xs font-semibold text-[#1C232B] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
           >
             {soundEnabled ? (

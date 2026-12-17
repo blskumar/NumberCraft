@@ -64,7 +64,9 @@ export default function ArithmeticPlay({ r }: { r: ArithmeticCtx }) {
               <p className="mt-0.5 font-mono text-2xl font-semibold text-[#047857] tabular-nums">
                 {gameId === 'subtraction-sprint'
                   ? `${pacePerMinute}/m`
-                  : `${accuracyPercent}%`}
+                  : accuracyPercent === null
+                    ? '—'
+                    : `${accuracyPercent}%`}
               </p>
             </div>
 
@@ -229,7 +231,7 @@ export default function ArithmeticPlay({ r }: { r: ArithmeticCtx }) {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D1C4] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#1C232B] hover:border-[#B45309] hover:text-[#B45309] transition-colors"
                 >
                   <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                  {showHint ? 'Hide Strategy Hint' : 'Strategy Hint (H)'}
+                  {showHint ? 'Hide Strategy Hint' : <>Strategy Hint<span className="pointer-coarse:hidden"> (H)</span></>}
                 </button>
               </div>
 
@@ -292,7 +294,7 @@ export default function ArithmeticPlay({ r }: { r: ArithmeticCtx }) {
               </div>
 
               {/* Tactile Ceramic Keypad */}
-              <div className="mx-auto w-full max-w-sm">
+              <div className="mx-auto w-full max-w-sm" onMouseDown={(e) => e.preventDefault()}>
                 <div className="grid grid-cols-3 gap-2.5">
                   {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
                     <button
@@ -350,7 +352,7 @@ export default function ArithmeticPlay({ r }: { r: ArithmeticCtx }) {
                   className="btn-cobalt mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  Check Answer (Enter)
+                  Check Answer<span className="pointer-coarse:hidden"> (Enter)</span>
                 </button>
               </div>
             </div>
@@ -358,9 +360,9 @@ export default function ArithmeticPlay({ r }: { r: ArithmeticCtx }) {
             {/* Right Paper Tape Ledger */}
             <aside className="card-tactile flex flex-col rounded-2xl p-5 lg:col-span-4">
               <div className="flex items-center justify-between border-b border-[#ECE7DD] pb-3">
-                <h3 className="font-display text-base font-semibold text-[#1C232B]">
+                <h2 className="font-display text-base font-semibold text-[#1C232B]">
                   Answer Tape
-                </h3>
+                </h2>
                 <span className="font-mono text-xs text-[#5A6572] tabular-nums">
                   {solved} / {attempted} correct
                 </span>

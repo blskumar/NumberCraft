@@ -4,6 +4,8 @@ import {
   buildSanitizedScorePayload,
   computeTopTenLeaderboard,
   formatIsoWeekRange,
+  getBoardDateKey,
+  getPeriodDateKeys,
   getIsoWeekKey,
   type CloudGameScoreRecord,
 } from './game-scores';
@@ -95,5 +97,19 @@ describe('Per-Game Cloud Scores & Top 10 Day/Week Leaderboards (lib/game-scores.
     assert.equal(weekBoard.totalPlayersInPeriod, 12);
     assert.equal(weekBoard.currentUserRow?.uid, 'u12');
     assert.equal(weekBoard.currentUserRow?.rank, 2); // u1=420, u12=265
+  });
+});
+
+describe('board day and period keys', () => {
+  it('uses the India day regardless of the device time zone', () => {
+    assert.equal(getBoardDateKey(Date.parse('2026-11-21T18:29:00Z')), '2026-11-21');
+    assert.equal(getBoardDateKey(Date.parse('2026-11-21T18:30:00Z')), '2026-11-22');
+  });
+  it('lists the dates of a day and of its ISO week', () => {
+    assert.deepEqual(getPeriodDateKeys('day', '2026-11-22'), ['2026-11-22']);
+    const week = getPeriodDateKeys('week', '2026-11-22');
+    assert.equal(week.length, 7);
+    assert.equal(week[0], '2026-11-16');
+    assert.equal(week[6], '2026-11-22');
   });
 });

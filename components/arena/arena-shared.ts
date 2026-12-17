@@ -1,3 +1,4 @@
+import type { RoundProgress } from './useRoundProgress';
 import type { AchievementDefinition } from '@/lib/achievements';
 import type { AgeTier, ArithmeticPace, MatchRecord } from '@/lib/types';
 
@@ -34,7 +35,9 @@ export interface ArenaBaseProps {
   onBackToStudio: () => void;
   onOpenNotebook: () => void;
   /** Snapshot of the unrecorded round in progress (see useRoundProgress). */
-  onRoundProgress?: (p: { solved: number; attempted: number }) => void;
+  onRoundProgress?: (p: RoundProgress) => void;
+  /** A leave-the-arena dialog is open: stop the clock. */
+  paused?: boolean;
 }
 
 export interface AiArenaProps extends ArenaBaseProps {

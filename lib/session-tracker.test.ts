@@ -47,6 +47,16 @@ describe('Session Tracker & End-of-Session Summary (lib/session-tracker.ts)', ()
     assert.equal(summary.accuracyPercent, 90);
     assert.equal(summary.problemsSolved, 9);
     assert.equal(summary.elapsedSeconds, 83);
-    assert.ok(summary.nextSeal !== null);
+    // Arithmetic rounds earn no seal, so none is advertised.
+    assert.equal(summary.nextSeal, null);
+    assert.equal(summary.allSealsEarned, false);
+  });
+
+  it('advertises only seals the current arena can earn', () => {
+    const evaluation = evaluateAchievements([], [], []);
+    assert.ok(selectNextMasterySeal(evaluation, 'daily')?.definition.id.startsWith('daily-'));
+    const grid = selectNextMasterySeal(evaluation, 'play-factor-grid');
+    assert.ok(grid && !grid.definition.id.startsWith('daily-'));
+    assert.equal(selectNextMasterySeal(evaluation, 'play-odds-urns'), null);
   });
 });

@@ -1,4 +1,7 @@
 import { ArenaBaseProps, StageView } from './arena-shared';
+import { isDialogOpen, isOnControl } from './useKeypadKeyboard';
+import { useRoundProgress } from './useRoundProgress';
+import { useScreenTop } from './useScreenTop';
 import { type AchievementDefinition } from '@/lib/achievements';
 import { TIER_SPECS, applyMove, chooseAiMove, classifyNumber, createFactorGame, getBestHintMove, getLegalMoves, isLegalMove, previewMove } from '@/lib/factor-grid-engine';
 import { playAchievementChime, playFactorGridMoveSound, playTileClaimSound, playVictoryChord } from '@/lib/sound';
@@ -9,6 +12,7 @@ export interface FactorGridPrototypeProps extends ArenaBaseProps {
   onOpenRooms: () => void;
   onRecordMatch: (record: MatchRecord) => AchievementDefinition[];
   autoStart?: boolean;
+  initialMode?: PlayMode;
   guestTrialLocked?: boolean;
   onRequireRegistration?: () => void;
 }
@@ -22,7 +26,7 @@ export function useFactorGrid(props: FactorGridPrototypeProps) {
     onRequireRegistration,
   } = props;
   const [stage, setStage] = useState<StageView>(autoStart ? 'playing' : 'setup');
-  const [mode, setMode] = useState<PlayMode>('vs-ai');
+  const [mode, setMode] = useState<PlayMode>(props.initialMode ?? 'vs-ai');
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('scholar');
   const [variant, setVariant] = useState<FactorVariant>('classic');
   const [customP1Name, setCustomP1Name] = useState<string | null>(null);
@@ -54,6 +58,10 @@ export function useFactorGrid(props: FactorGridPrototypeProps) {
     game.currentTurn === 'p2';
 
   const recordedMatchRef = useRef<boolean>(false);
+  useScreenTop(stage);
+  useRoundProgress(
+    props.onRoundProgress, stage === 'playing' && game.status === 'playing', 0, 0, game.moves.length > 0
+  );
 
   useEffect(() => {
     if (stage === 'setup') {
@@ -75,7 +83,8 @@ export function useFactorGrid(props: FactorGridPrototypeProps) {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         return;
       }
-      if (stage === 'setup' && e.key === 'Enter') {
+      if (isDialogOpen()) return;
+      if (stage === 'setup' && e.key === 'Enter' && !isOnControl(target)) {
         e.preventDefault();
         startNewMatch();
       } else if (

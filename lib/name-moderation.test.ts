@@ -136,3 +136,10 @@ test('every blocklist entry blocks itself (and not as a false-positive source)',
     assert.equal(r.ok, false, `entry should block itself: ${w}`);
   }
 });
+
+test('names the Firestore rules would reject are refused up front', () => {
+  for (const bad of ['_bob', '.bob', '-bob', '\u{20000}'.repeat(11), 'fvck', 'Fvcker']) {
+    assert.equal(validateDisplayName(bad).ok, false, bad);
+  }
+  for (const ok of ['bob_', 'B 2', 'रवि', 'Ann Otter']) assert.equal(validateDisplayName(ok).ok, true, ok);
+});

@@ -88,6 +88,7 @@ export function useMatchRecording(
           displayName: currentProfile.displayName,
           gameId: params.gameId,
           tier: params.tier,
+          nextTier: currentProfile.ageTier,
           score: params.score,
           accuracyPercent: params.accuracyPercent,
           dateKey: params.dateKey,

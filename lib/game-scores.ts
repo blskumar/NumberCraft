@@ -6,6 +6,11 @@ import {
 import type { AgeTier } from './types';
 
 export type LeaderboardPeriod = 'day' | 'week';
+
+/** Leaderboard days are India days (UTC+5:30), as the server stamps them. */
+export const BOARD_UTC_OFFSET_MINUTES = 330;
+export const getBoardDateKey = (now: number = Date.now()): string =>
+  new Date(now + BOARD_UTC_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
 export type GameLeaderboardFilter = 'all' | PlayableGameId;
 
 export interface CloudGameScoreRecord {
@@ -100,6 +105,14 @@ export function formatIsoWeekRange(dateKey: string = getLocalDateKey()): string 
     });
 
   return `${fmt(monday)} – ${fmt(sunday)}`;
+}
+
+/** The date keys a leaderboard period covers (week = Monday..Sunday). */
+export function getPeriodDateKeys(period: LeaderboardPeriod, todayKey: string): string[] {
+  const utc = parseDateKeyStrict(todayKey);
+  if (period === 'day' || !utc) return [todayKey];
+  const monday = utc.getTime() - ((utc.getUTCDay() || 7) - 1) * 86400000;
+  return Array.from({ length: 7 }, (_, i) => new Date(monday + i * 86400000).toISOString().slice(0, 10));
 }
 
 const clampInt = (n: number, min: number, max: number) =>

@@ -3,6 +3,10 @@ import { useEffect } from 'react';
 export interface RoundProgress {
   solved: number;
   attempted: number;
+  /** True while a round is being played. */
+  active: boolean;
+  /** True once the player has made a move, so leaving should be confirmed. */
+  touched: boolean;
 }
 
 /**
@@ -15,9 +19,14 @@ export function useRoundProgress(
   report: ((p: RoundProgress) => void) | undefined,
   active: boolean,
   solved: number,
-  attempted: number
+  attempted: number,
+  touched = attempted > 0
 ) {
   useEffect(() => {
-    report?.(active ? { solved, attempted } : { solved: 0, attempted: 0 });
-  }, [report, active, solved, attempted]);
+    report?.(
+      active
+        ? { solved, attempted, active, touched }
+        : { solved: 0, attempted: 0, active, touched: false }
+    );
+  }, [report, active, solved, attempted, touched]);
 }

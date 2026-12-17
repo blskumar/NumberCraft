@@ -30,7 +30,7 @@ export function useHydration(
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const load = () => {
       try {
       const loadedProfile = loadProfile();
       const loadedMatches = loadMatches();
@@ -74,8 +74,17 @@ export function useHydration(
       } finally {
         setHydrated(true);
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    };
+    // Another tab changed the saved data: reload, so this tab never writes stale history back.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith('numbercraft_')) load();
+    };
+    const timer = window.setTimeout(load, 0);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [
     profileRef, earnedBadgesRef, matchesRef, dailyRef, storedGuestTrialsRef,
     setProfile, setMatches, setEarnedBadges, setDailyCompletions, setStoredGuestTrials,

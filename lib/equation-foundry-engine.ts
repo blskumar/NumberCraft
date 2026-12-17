@@ -57,7 +57,7 @@ export interface FoundryRoundOutcome {
 }
 
 export const FOUNDRY_OPERATORS_BY_TIER: Record<AgeTier, FoundryOperator[]> = {
-  explorers: ['+', '−', '×'],
+  explorers: ['+', '−', '×', '(', ')'],
   challengers: ['+', '−', '×', '÷', '(', ')'],
   strategists: ['+', '−', '×', '÷', '(', ')', '²'],
 };
@@ -148,6 +148,9 @@ export function evaluateFoundryTokens(
             throw new Error('Cannot divide by zero.');
           }
           left = left / right;
+          if (Math.abs(left - Math.round(left)) > 1e-9) {
+            throw new Error('Division must come out as a whole number.');
+          }
         } else {
           left = left * right;
         }

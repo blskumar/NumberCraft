@@ -1,3 +1,6 @@
+import { isDialogOpen, isOnControl } from './useKeypadKeyboard';
+import { useHeld } from './useHeld';
+import { useScreenTop } from './useScreenTop';
 import { AiArenaProps, TOTAL_ROUNDS } from './arena-shared';
 import { useRoundProgress } from './useRoundProgress';
 import { type AchievementDefinition } from '@/lib/achievements';
@@ -12,7 +15,7 @@ export type EquationFoundryArenaProps = AiArenaProps;
 
 export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
   const {
-    ageTier, onChangeTier, playerName, soundEnabled, onToggleSound,
+    onChangeTier, playerName, soundEnabled, onToggleSound,
     onBackToStudio, onOpenNotebook, onRecordMatch,
     guestTrialLocked = false,
     onRequireRegistration,
@@ -20,6 +23,7 @@ export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
   const prefersReducedMotion = useReducedMotion();
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'finished'>('setup');
+  const ageTier = useHeld(props.ageTier, phase === 'playing');
   const [mode, setMode] = useState<PlayMode>('vs-ai');
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('scholar');
   const [sessionSeed, setSessionSeed] = useState(1);
@@ -45,7 +49,8 @@ export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
     props.onRoundProgress,
     phase === 'playing',
     history.filter((h) => h.exact).length,
-    history.length
+    history.length,
+    history.length > 0 || tokens.length > 0
   );
 
   const activeTierSpec = TIER_SPECS[ageTier];
@@ -256,6 +261,8 @@ export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
     roundNumber, roundRevealed, sessionSeed, soundEnabled,
   ]);
 
+  useScreenTop(`${phase}-${roundNumber}`);
+
   // Keyboard shortcuts during active play
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -263,10 +270,11 @@ export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
+      if (isDialogOpen()) return;
       if (e.key === 'Backspace' && !roundRevealed) {
         e.preventDefault();
         handleBackspace();
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' && !isOnControl(e.target)) {
         if (roundRevealed) {
           e.preventDefault();
           handleNextRound();
@@ -288,6 +296,7 @@ export function useEquationFoundryArena(props: EquationFoundryArenaProps) {
 
   return {
     ...props,
+    ageTier,
     activeTierSpec, aiDifficulty, aiTotal, currentDelta, evaluation,
     exactHitsCount, exactMatchNow, handleBackspace, handleClearBench,
     handleNextRound, handleRemoveTokenAt, handleSelectOperator,

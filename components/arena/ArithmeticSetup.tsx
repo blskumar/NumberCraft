@@ -62,6 +62,11 @@ export default function ArithmeticSetup({ r }: { r: ArithmeticCtx }) {
                   Untimed Practice Mode
                 </label>
               </div>
+              {untimed && (
+                <p className="mt-1.5 text-xs text-[#5A6572]">
+                  Untimed rounds are for practice: saved on this device, not ranked online.
+                </p>
+              )}
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {PACE_ORDER.map((p) => {
                   const spec = ARITHMETIC_PACES[p];

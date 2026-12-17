@@ -17,7 +17,7 @@ const db = getFirestore();
 
 const clock = { t: Date.parse('2026-11-21T10:00:00Z') };
 const mailer = new MemoryMailer();
-const deps: Deps = { db, now: () => clock.t, mailer, consentBaseUrl: 'https://x.test/confirm', archiveSalt: 'test-salt' };
+const deps: Deps = { db, now: () => clock.t, mailer, consentBaseUrl: 'https://x.test/confirm', archiveSalt: 'test-salt', userExists: async (u) => !u.startsWith('gone') };
 let n = 0;
 const uid = () => `u${Date.now().toString(36)}${n++}`;
 const A = (u: string, verified = true, email = `${u}@child.test`): AuthLike => ({ uid: u, token: { email_verified: verified, email } });
@@ -361,4 +361,164 @@ test('consent page escapes names', () => {
   assert.ok(!html.includes('<img'));
   assert.ok(html.includes('&lt;img'));
   assert.ok(!/<script/i.test(html));
+});
+
+// ---------- forged arithmetic scores ----------
+test('waiting does not raise the arithmetic answer limit', async () => {
+  const u = uid();
+  await seed(u);
+  // 45 s blitz round, held open for 10 minutes, claiming 1000 answers.
+  const { run } = await playArith(u, { wait: 600, score: 37000, acc: 100, stats: arith({ solved: 1000, attempted: 1000, durationSeconds: 45, pace: 'blitz' }) });
+  assert.equal(await code(run()), 'impossible-speed');
+  assert.equal((await db.collection('gameScores').where('uid', '==', u).get()).size, 0);
+});
+
+test('a pace name that is not a real pace is rejected', () => {
+  const stats = arith({ solved: 2703, attempted: 2703, durationSeconds: 10000, pace: 'constructor' });
+  assert.equal(judgeScore('addition-attack', 'explorers', 100000, 100, stats, 10001).error, 'bad-stats');
+});
+
+test('untimed practice is accepted but never posted to the leaderboard', async () => {
+  const u = uid();
+  await seed(u);
+  const { roundId, run } = await playArith(u, { wait: 1200, score: 30000, acc: 100, stats: arith({ solved: 1000, attempted: 1000, durationSeconds: 1190, untimed: true }) });
+  assert.equal((await run()).saved, false);
+  assert.equal((await db.collection('gameScores').where('uid', '==', u).get()).size, 0);
+  assert.equal((await db.doc(`rounds/${u}_${roundId}`).get()).data()!.status, 'closed');
+});
+
+// ---------- consent withdrawn while a score is being submitted ----------
+test('consent withdrawn after the first check: the score is not written', async () => {
+  const u = uid();
+  await seed(u);
+  const { run: _unused, roundId } = await playArith(u);
+  // Withdrawal lands between submitScore's early check and its write.
+  const racing: Deps = {
+    ...deps,
+    db: new Proxy(db, {
+      get(target, key) {
+        if (key === 'runTransaction') {
+          return async (fn: Parameters<typeof db.runTransaction>[0]) => {
+            await db.doc(`consents/${u}`).set({ status: 'withdrawn' }, { merge: true });
+            return db.runTransaction(fn);
+          };
+        }
+        const v = Reflect.get(target, key);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    }),
+  };
+  assert.equal(await code(submitScore(racing, A(u), { roundId, score: 400, accuracyPercent: 91, stats: arith() })), 'consent-required');
+  assert.equal((await db.collection('gameScores').where('uid', '==', u).get()).size, 0);
+});
+
+test('submit racing withdrawConsent never leaves a score behind', async () => {
+  for (let i = 0; i < 12; i++) {
+    const u = uid();
+    await seed(u);
+    const { run } = await playArith(u);
+    await Promise.allSettled([
+      run(),
+      new Promise((r) => setTimeout(r, (i % 6) * 20)).then(() => withdrawConsent(deps, A(u))),
+    ]);
+    assert.equal((await db.collection('gameScores').where('uid', '==', u).get()).size, 0, `run ${i}`);
+  }
+});
+
+// ---------- remaining findings ----------
+test('score date is the India (board) day, not the UTC day', async () => {
+  const u = uid();
+  await seed(u);
+  const saved = clock.t;
+  clock.t = Date.parse('2026-11-21T20:00:00Z'); // 01:30 on the 22nd in India
+  const { run } = await playArith(u);
+  assert.equal((await run()).dateKey, '2026-11-22');
+  clock.t = saved;
+});
+
+test('a token for a deleted account cannot create consent, rounds or scores', async () => {
+  const u = `gone${uid()}`;
+  await seed(u);
+  assert.equal(await code(recordSelfConsent(deps, A(u))), 'account-deleted');
+  assert.equal(await code(requestParentalConsent(deps, A(u), { parentEmail: 'p@parent.test' })), 'account-deleted');
+  assert.equal(await code(startRound(deps, A(u), { gameId: 'addition-attack', tier: 'explorers' })), 'account-deleted');
+  assert.equal(await code(withdrawConsent(deps, A(u))), 'account-deleted');
+});
+
+test('an equal score with better accuracy replaces the day best; a rename reaches the board', async () => {
+  const u = uid();
+  await seed(u);
+  const { scoreId } = await (await playArith(u, { acc: 91 })).run();
+  const better = await playArith(u, { acc: 100, stats: arith({ attempted: 20 }) });
+  assert.equal((await better.run()).saved, true);
+  await db.doc(`users/${u}`).set({ displayName: 'Bee Panda' }, { merge: true });
+  await (await playArith(u, { score: 10 })).run();
+  const s = (await db.doc(`gameScores/${scoreId}`).get()).data()!;
+  assert.equal(s.score, 400);
+  assert.equal(s.accuracyPercent, 100);
+  assert.equal(s.displayName, 'Bee Panda');
+});
+
+test('scores, rounds and rate counters carry an expiry; withdrawal removes score flags', async () => {
+  const u = uid();
+  await seed(u);
+  const { scoreId } = await (await playArith(u)).run();
+  const s = (await db.doc(`gameScores/${scoreId}`).get()).data()!;
+  assert.equal(s.expiresAt.toMillis() - s.createdAt.toMillis(), 90 * 86400_000);
+  assert.ok((await db.doc(`rateLimits/${u}`).get()).data()!.expiresAt);
+  await db.collection('scoreFlags').add({ uid: u, reason: 'x' });
+  await withdrawConsent(deps, A(u));
+  assert.equal((await db.collection('scoreFlags').where('uid', '==', u).get()).size, 0);
+});
+
+test('a solved daily needs all three steps', () => {
+  const stats = { stepsSolved: 0, mistakes: 0, hintsUsed: 0, secondsUsed: 10, solved: true };
+  assert.equal(judgeScore('daily-challenge', 'explorers', 375, 0, stats, 60).error, 'bad-stats');
+});
+
+test('parent mail and consent page never carry an unmoderated name', async () => {
+  const u = uid();
+  await seed(u, { name: 'Visit http://bad.test now', consent: 'none' });
+  mailer.sent.length = 0;
+  await requestParentalConsent(deps, A(u), { parentEmail: `${u}@parent.test` });
+  assert.doesNotMatch(mailer.sent[0].subject + mailer.sent[0].text, /bad\.test/);
+  const token = /t=([^\s&]+)/.exec(mailer.sent[0].text)![1];
+  assert.doesNotMatch((await previewConsentToken(deps, decodeURIComponent(token)))!.displayName, /bad\.test/);
+});
+
+test('+alias addresses share one per-parent mail limit', async () => {
+  const parent = uid();
+  const results: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const u = uid();
+    await seed(u, { consent: 'none' });
+    results.push(await code(requestParentalConsent(deps, A(u), { parentEmail: `${parent}+${i}@parent.test` })));
+  }
+  assert.equal(results.filter((r) => r === 'ok').length, 5);
+});
+
+test('no consent mail without a real confirmation URL', async () => {
+  const u = uid();
+  await seed(u, { consent: 'none' });
+  assert.equal(await code(requestParentalConsent({ ...deps, consentBaseUrl: '' }, A(u), { parentEmail: `${u}@parent.test` })), 'email-unavailable');
+});
+
+test('erasure without an archive salt still erases and archives nothing', async () => {
+  const u = uid();
+  await seed(u);
+  const before = (await db.collection('consentArchive').get()).size;
+  await eraseUserData({ ...deps, archiveSalt: '' }, u);
+  assert.equal((await db.doc(`consents/${u}`).get()).exists, false);
+  assert.equal((await db.collection('consentArchive').get()).size, before);
+});
+
+test('consent evidence keeps earlier events through withdrawal and re-consent', async () => {
+  const u = `history-${clock.t}`;
+  await recordSelfConsent(deps, A(u, false));
+  clock.t += 1000;
+  await withdrawConsent(deps, A(u));
+  clock.t += 1000;
+  await recordSelfConsent(deps, A(u, false));
+  const log = (await db.doc(`consents/${u}`).get()).data()!.history as { status: string }[];
+  assert.deepEqual(log.map((e) => e.status), ['granted', 'withdrawn', 'granted']);
 });

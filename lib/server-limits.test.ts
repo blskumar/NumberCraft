@@ -5,6 +5,7 @@ import { ARITHMETIC_PACES, calculateAnswerPoints } from './arithmetic-engine';
 import { DAILY_STREAK_MILESTONES, DAILY_TIME_LIMITS, calculateDailyScore } from './daily-challenge';
 import { PRIME_TRAP_BONUS, TIER_SPECS, applyMove, createFactorGame, getLegalMoves } from './factor-grid-engine';
 import { scoreFoundrySubmission } from './equation-foundry-engine';
+import { BOARD_UTC_OFFSET_MINUTES } from './game-scores';
 import { PLAYABLE_GAME_CATALOG, PLAYABLE_GAME_IDS } from './guest-trial';
 import * as L from '../functions/src/limits';
 import { replayFactorGridSolo } from '../functions/src/replay';
@@ -17,6 +18,7 @@ test('functions/src/limits mirror the client engines', () => {
   assert.deepEqual(L.DAILY_TIME_LIMITS, DAILY_TIME_LIMITS);
   for (const t of L.TIERS) assert.equal(L.FACTOR_BOARD_MAX[t], TIER_SPECS[t].boardMax);
   assert.equal(L.PRIME_TRAP_BONUS, PRIME_TRAP_BONUS);
+  assert.equal(L.BOARD_UTC_OFFSET_MINUTES, BOARD_UTC_OFFSET_MINUTES);
   assert.deepEqual([...L.GAME_IDS].sort(), [...PLAYABLE_GAME_IDS].sort());
   for (const id of PLAYABLE_GAME_IDS) assert.equal(L.GAME_TITLES[id], PLAYABLE_GAME_CATALOG[id].title);
   assert.equal(L.FOUNDRY_MAX_PER_ROUND, scoreFoundrySubmission({ value: 10, target: 10, usedTileCount: 3, hintUsed: false }).points);
@@ -57,4 +59,13 @@ test('shared moderation copies in functions/src/shared are in sync with lib', ()
     const copy = fs.readFileSync(new URL(`../functions/src/shared/${f}`, import.meta.url), 'utf8');
     assert.equal(copy.replace(/\r\n/g, '\n').split('\n').slice(1).join('\n'), lib.replace(/\r\n/g, '\n'), `${f} drifted: run npm run sync-shared in functions/`);
   }
+});
+
+test('functions use the same named database as the client and the rules', () => {
+  const read = (f: string) => JSON.parse(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const id = read('firebase-applet-config.json').firestoreDatabaseId;
+  assert.equal(L.FIRESTORE_DATABASE_ID, id);
+  assert.equal(read('firebase.json').firestore.database, id);
+  const index = fs.readFileSync(new URL('../functions/src/index.ts', import.meta.url), 'utf8');
+  assert.match(index, /getFirestore\(FIRESTORE_DATABASE_ID\)/);
 });

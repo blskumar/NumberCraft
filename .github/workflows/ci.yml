@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm install --no-audit --no-fund
       - run: npm run lint
       - run: npx tsc --noEmit
@@ -31,6 +31,7 @@ jobs:
           path: |
             .next
             !.next/cache
+          include-hidden-files: true
           retention-days: 3
 
   rules:
@@ -39,19 +40,20 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - run: npm install --no-audit --no-fund
-      - run: npm install --no-save @firebase/rules-unit-testing
+      - run: npm install --no-save @firebase/rules-unit-testing@6
       - name: Rules emulator tests
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-nc-ci "node --test firestore.rules.emu.test.mjs"
       - name: Functions tests (when present)
         run: |
           if [ -f functions/package.json ]; then
             npm --prefix functions install --no-audit --no-fund
+            npm --prefix functions run build
             npx --yes firebase-tools@14 emulators:exec --only firestore,auth,functions --project demo-nc-ci "npm --prefix functions test --if-present"
           else
             echo "functions/ not present"
@@ -64,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm install --no-audit --no-fund
       - uses: actions/download-artifact@v4
         with:
@@ -89,7 +91,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: npm audit (reported, non-blocking)
         run: |
           npm audit --omit=dev --json > npm-audit.json || true

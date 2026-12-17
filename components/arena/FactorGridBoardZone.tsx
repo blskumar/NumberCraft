@@ -187,37 +187,36 @@ export default function FactorGridBoardZone({ r }: { r: FactorGridCtx }) {
                       : 'Locked';
 
               return (
-                <motion.button
+                <span
                   key={n}
+                  className="grid"
+                  onMouseEnter={() => setHoveredTile(n)}
+                  onMouseLeave={() => setHoveredTile((prev) => (prev === n ? null : prev))}
+                >
+                <motion.button
                   type="button"
                   disabled={!legal || aiThinking || game.status !== 'playing'}
-                  aria-label={`Tile ${n}, ${primeFlag ? 'prime, ' : ''}${ownerLabel}`}
+                  aria-label={`Tile ${n}${primeFlag ? ', prime' : ''}, ${ownerLabel}`}
                   animate={isFresh ? { scale: [1, 1.06, 1] } : { scale: 1 }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  onMouseEnter={() => setHoveredTile(n)}
-                  onMouseLeave={() =>
-                    setHoveredTile((prev) => (prev === n ? null : prev))
-                  }
                   onFocus={() => setHoveredTile(n)}
                   onBlur={() =>
                     setHoveredTile((prev) => (prev === n ? null : prev))
                   }
                   onClick={() => handleTileClick(n)}
-                  className={tileClass}
+                  className={`${tileClass} w-full disabled:pointer-events-none`}
                 >
                   {primeFlag && (
                     <span
                       aria-hidden="true"
-                      className={`absolute top-1.5 right-2 font-sans text-[10px] font-bold leading-none ${
+                      className={`before:content-['p'] absolute top-1.5 right-2 font-sans text-[10px] font-bold leading-none ${
                         owner === 'p1'
                           ? 'text-white/80'
                           : owner === 'p2'
                             ? 'text-[#92400E]/75'
                             : 'text-[#047857]'
                       }`}
-                    >
-                      p
-                    </span>
+                    />
                   )}
 
                   <span>{n}</span>
@@ -233,6 +232,7 @@ export default function FactorGridBoardZone({ r }: { r: FactorGridCtx }) {
                     </span>
                   )}
                 </motion.button>
+                </span>
               );
             })}
           </div>
@@ -374,7 +374,11 @@ export default function FactorGridBoardZone({ r }: { r: FactorGridCtx }) {
                 No tiles claimed yet. Try hovering a high prime number first!
               </p>
             ) : (
-              <ol className="mt-3 max-h-[210px] space-y-2 overflow-y-auto pr-1 text-xs">
+              <ol
+                tabIndex={0}
+                aria-label="Moves, newest first"
+                className="mt-3 max-h-[210px] space-y-2 overflow-y-auto pr-1 text-xs"
+              >
                 {[...game.moves].reverse().map((m) => (
                   <li
                     key={m.turnNumber}

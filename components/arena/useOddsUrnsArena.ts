@@ -1,3 +1,5 @@
+import { useHeld } from './useHeld';
+import { useScreenTop } from './useScreenTop';
 import { AiArenaProps, TOTAL_ROUNDS, TurnLogEntry } from './arena-shared';
 import { useRoundProgress } from './useRoundProgress';
 import { type AchievementDefinition } from '@/lib/achievements';
@@ -12,7 +14,7 @@ export type OddsUrnsArenaProps = AiArenaProps;
 
 export function useOddsUrnsArena(props: OddsUrnsArenaProps) {
   const {
-    ageTier, onChangeTier, playerName, soundEnabled, onToggleSound,
+    onChangeTier, playerName, soundEnabled, onToggleSound,
     onBackToStudio, onOpenNotebook, onRecordMatch,
     guestTrialLocked = false,
     onRequireRegistration,
@@ -20,6 +22,7 @@ export function useOddsUrnsArena(props: OddsUrnsArenaProps) {
   const prefersReducedMotion = useReducedMotion();
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'finished'>('setup');
+  const ageTier = useHeld(props.ageTier, phase === 'playing');
   const [chamber, setChamber] = useState<ProbabilityChamber>('marble-urn');
   const [mode, setMode] = useState<PlayMode>('vs-ai');
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('scholar');
@@ -43,13 +46,16 @@ export function useOddsUrnsArena(props: OddsUrnsArenaProps) {
   const [botScore, setBotScore] = useState(0);
   const [calibrationHits, setCalibrationHits] = useState(0);
 
+  const [turnLog, setTurnLog] = useState<TurnLogEntry[]>([]);
   // Estimate Odds calibration state (1 per player turn)
   useRoundProgress(
     props.onRoundProgress,
     phase === 'playing',
     calibrationHits,
-    Math.max(calibrationHits, roundNumber - 1)
+    Math.max(calibrationHits, roundNumber - 1),
+    roundNumber > 1 || turnLog.length > 1
   );
+  useScreenTop(`${phase}-${roundNumber}`);
   const [estimateSlider, setEstimateSlider] = useState(70);
   const [estimateFeedback, setEstimateFeedback] = useState<{
     locked: boolean;
@@ -59,7 +65,6 @@ export function useOddsUrnsArena(props: OddsUrnsArenaProps) {
     actual: number;
   } | null>(null);
   const [showEvCoach, setShowEvCoach] = useState(true);
-  const [turnLog, setTurnLog] = useState<TurnLogEntry[]>([]);
   const [unlockedBadges, setUnlockedBadges] = useState<AchievementDefinition[]>(
     []
   );
@@ -391,6 +396,7 @@ export function useOddsUrnsArena(props: OddsUrnsArenaProps) {
 
   return {
     ...props,
+    ageTier,
     activeTierSpec, aiDifficulty, botScore, calibrationHits, chamber,
     chamberSpec, currentPot, drawnMarbles, estimateFeedback, estimateSlider,
     handleLockEstimate, handlePlayerBank, handlePlayerPress, lastDice,

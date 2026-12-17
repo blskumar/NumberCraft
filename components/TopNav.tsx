@@ -88,7 +88,9 @@ export default function TopNav({
       ? `${profile.displayName} · ${earnedSealCount} ${earnedSealCount === 1 ? 'Seal' : 'Seals'}`
       : profile.sessionKind === 'authenticated'
         ? profile.displayName
-        : 'Sign In / Register';
+        : profile.displayName !== 'Guest Explorer'
+          ? profile.displayName
+          : null;
 
   const ThemeIcon =
     themePreference === 'dark'
@@ -100,7 +102,7 @@ export default function TopNav({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E0D5] bg-[#FAF8F4]/95">
-      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-16 max-w-[1240px] flex-wrap items-center justify-between py-2 gap-2 sm:gap-4 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
@@ -191,7 +193,12 @@ export default function TopNav({
                 <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
               <span className="max-w-[72px] sm:max-w-[180px] truncate">
-                {accountLabel}
+                {accountLabel ?? (
+                  <>
+                    <span className="sm:hidden">Sign in</span>
+                    <span className="hidden sm:inline">Sign In / Register</span>
+                  </>
+                )}
               </span>
               <span className="sr-only"> (open student profile and mastery seals)</span>
             </button>
@@ -202,7 +209,7 @@ export default function TopNav({
       {/* Compact mobile navigation row */}
       <nav
         aria-label="Mobile navigation"
-        className="flex lg:hidden items-center justify-between gap-1 overflow-x-auto border-t border-[#ECE7DD] bg-[#FAF8F4] px-2 py-1.5 text-xs font-medium"
+        className="flex lg:hidden flex-wrap items-center justify-between gap-x-1 border-t border-[#ECE7DD] bg-[#FAF8F4] px-2 text-xs font-medium"
       >
         {NAV_ITEMS.map((item) => {
           const active =
@@ -213,7 +220,7 @@ export default function TopNav({
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`px-2 py-1.5 whitespace-nowrap shrink-0 transition-colors ${
+              className={`min-h-[44px] min-w-[44px] px-2 whitespace-nowrap shrink-0 transition-colors ${
                 active
                   ? 'text-[#1D4ED8] font-semibold underline underline-offset-4'
                   : 'text-[#5A6572]'

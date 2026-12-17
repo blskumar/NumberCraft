@@ -1,3 +1,4 @@
+import { useScreenTop } from './useScreenTop';
 import { useKeypadKeyboard } from './useKeypadKeyboard';
 import { useRoundProgress } from './useRoundProgress';
 import { ArenaBaseProps, DAILY_BADGE_IDS, DailyPhase } from './arena-shared';
@@ -5,7 +6,8 @@ import { type AchievementDefinition, type AchievementEvaluation } from '@/lib/ac
 import { buildDailyShareSummary, calculateDailyScore, computeDailyStreakStats, formatCountdownClock, generateDailyPuzzle, getLocalDateKey, getSecondsUntilNextDaily, getStreakBonusPoints, getStreakRewardSummary } from '@/lib/daily-challenge';
 import { TIER_SPECS } from '@/lib/factor-grid-engine';
 import { playTileClaimSound, playVictoryChord } from '@/lib/sound';
-import { type DailyChallengeCompletion } from '@/lib/types';
+import { clearDailyRun, loadDailyRun, saveDailyRun } from '@/lib/daily-run';
+import { type AgeTier, type DailyChallengeCompletion } from '@/lib/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export interface DailyChallengeArenaProps extends ArenaBaseProps {
@@ -20,16 +22,23 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
   const {
     ageTier, onChangeTier, playerName, soundEnabled, onToggleSound,
     dailyCompletions, achievementEvaluation, onCompleteDaily, onBackToStudio,
-    onOpenNotebook,
+    onOpenNotebook, paused,
   } = props;
-  const todayKey = useMemo(() => getLocalDateKey(), []);
+  const [todayKey, setTodayKey] = useState(() => getLocalDateKey());
+  // An official attempt left unfinished (reload, Back) is resumed; its clock kept running.
+  const [saved] = useState(() => {
+    const run = dailyCompletions.some((c) => c.dateKey === todayKey) ? null : loadDailyRun(todayKey);
+    return run && { ...run, elapsed: Math.floor((Date.now() - run.startedAt) / 1000) };
+  });
   const existingToday = useMemo(
     () => dailyCompletions.find((c) => c.dateKey === todayKey) ?? null,
     [dailyCompletions, todayKey]
   );
 
   // If the student already completed today's official puzzle, keep the tier it was solved on for breakdown
-  const displayTier = existingToday ? existingToday.tier : ageTier;
+  // The tier is also fixed while an attempt is running.
+  const [runTier, setRunTier] = useState<AgeTier | null>(saved?.tier ?? null);
+  const displayTier = existingToday ? existingToday.tier : runTier ?? ageTier;
   const puzzle = useMemo(
     () => generateDailyPuzzle(todayKey, displayTier),
     [todayKey, displayTier]
@@ -48,30 +57,34 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
   );
 
   const [phase, setPhase] = useState<DailyPhase>(
-    existingToday ? 'completed' : 'briefing'
+    existingToday ? 'completed' : saved ? 'playing' : 'briefing'
   );
+  const savedElapsed = saved?.elapsed ?? 0;
+  const startedAtRef = useRef(saved?.startedAt ?? 0);
   const [practiceReplay, setPracticeReplay] = useState(false);
 
-  const [stepIdx, setStepIdx] = useState<0 | 1 | 2>(0);
+  const [stepIdx, setStepIdx] = useState<0 | 1 | 2>(
+    () => Math.min(2, saved?.solvedValues.filter((v) => v !== null).length ?? 0) as 0 | 1 | 2
+  );
   const [inputValue, setInputValue] = useState('');
   const [showHint, setShowHint] = useState(false);
-  const [hintUsedOnStep, setHintUsedOnStep] = useState<boolean[]>([
-    false, false, false,
-  ]);
-  const [mistakes, setMistakes] = useState(0);
-  const [hintsUsed, setHintsUsed] = useState(0);
-  const [solvedValues, setSolvedValues] = useState<(number | null)[]>([
-    null, null, null,
-  ]);
+  const [hintUsedOnStep, setHintUsedOnStep] = useState<boolean[]>(
+    saved?.hintUsedOnStep ?? [false, false, false]
+  );
+  const [mistakes, setMistakes] = useState(saved?.mistakes ?? 0);
+  const [hintsUsed, setHintsUsed] = useState(saved?.hintsUsed ?? 0);
+  const [solvedValues, setSolvedValues] = useState<(number | null)[]>(
+    saved?.solvedValues ?? [null, null, null]
+  );
   const [feedback, setFeedback] = useState<{
     kind: 'correct' | 'wrong';
     text: string;
   } | null>(null);
 
   const [secondsLeft, setSecondsLeft] = useState<number>(
-    puzzle.timeLimitSeconds
+    Math.max(0, puzzle.timeLimitSeconds - savedElapsed)
   );
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(savedElapsed);
   const [latestCompletion, setLatestCompletion] =
     useState<DailyChallengeCompletion | null>(existingToday);
   const [newlyUnlockedBadges, setNewlyUnlockedBadges] = useState<
@@ -82,23 +95,40 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
 
   const finalizedRef = useRef(false);
   const liveStatsRef = useRef({
-    stepsSolved: 0,
-    mistakes: 0,
-    hintsUsed: 0,
-    elapsedSeconds: 0,
+    stepsSolved: saved?.solvedValues.filter((v) => v !== null).length ?? 0,
+    mistakes: saved?.mistakes ?? 0,
+    hintsUsed: saved?.hintsUsed ?? 0,
+    elapsedSeconds: savedElapsed,
   });
 
   // Live countdown to tomorrow's unique Daily Math Challenge
   useEffect(() => {
-    const tick = () =>
+    const tick = () => {
       setCountdownText(formatCountdownClock(getSecondsUntilNextDaily()));
+      // Left open past midnight: show the new puzzle (never in the middle of an attempt).
+      const now = getLocalDateKey();
+      if (phase !== 'playing' && now !== todayKey) {
+        setTodayKey(now);
+        setLatestCompletion(null);
+        setRunTier(null);
+        setPhase('briefing');
+      }
+    };
     const init = window.setTimeout(tick, 0);
     const id = window.setInterval(tick, 1000);
     return () => {
       window.clearTimeout(init);
       window.clearInterval(id);
     };
-  }, []);
+  }, [phase, todayKey]);
+
+  useEffect(() => {
+    if (phase !== 'playing' || practiceReplay) return;
+    saveDailyRun({
+      dateKey: puzzle.dateKey, tier: puzzle.tier, startedAt: startedAtRef.current,
+      mistakes, hintsUsed, solvedValues, hintUsedOnStep,
+    });
+  }, [phase, practiceReplay, puzzle, mistakes, hintsUsed, solvedValues, hintUsedOnStep]);
 
   const activeCompletion = latestCompletion ?? existingToday;
 
@@ -155,6 +185,8 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
         completedAt: new Date().toISOString(),
       };
 
+      clearDailyRun();
+      setRunTier(null);
       setLatestCompletion(completion);
       if (solvedAll) {
         playVictoryChord(soundEnabled);
@@ -179,10 +211,10 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
 
   const startDailyRun = useCallback(
     (isPractice: boolean) => {
-      const freshLimit = generateDailyPuzzle(
-        todayKey,
-        isPractice ? displayTier : ageTier
-      ).timeLimitSeconds;
+      const tier = isPractice ? displayTier : ageTier;
+      const freshLimit = generateDailyPuzzle(todayKey, tier).timeLimitSeconds;
+      startedAtRef.current = Date.now();
+      setRunTier(tier);
 
       finalizedRef.current = false;
       liveStatsRef.current = {
@@ -211,7 +243,12 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
 
   // Active challenge countdown timer
   useEffect(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || paused) return;
+    if (liveStatsRef.current.elapsedSeconds >= puzzle.timeLimitSeconds) {
+      // Resumed after the time ran out.
+      const late = window.setTimeout(() => finalizeDailyAttempt(false, puzzle.timeLimitSeconds), 0);
+      return () => window.clearTimeout(late);
+    }
     const interval = window.setInterval(() => {
       const nextElapsed = liveStatsRef.current.elapsedSeconds + 1;
       liveStatsRef.current.elapsedSeconds = nextElapsed;
@@ -225,7 +262,7 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
       }
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [phase, puzzle.timeLimitSeconds, finalizeDailyAttempt]);
+  }, [phase, paused, puzzle.timeLimitSeconds, finalizeDailyAttempt]);
 
   const currentStep = puzzle.steps[stepIdx];
 
@@ -314,6 +351,7 @@ export function useDailyChallengeArena(props: DailyChallengeArenaProps) {
 
   const stepsDone = solvedValues.filter((v) => v !== null).length;
   useRoundProgress(props.onRoundProgress, phase === 'playing', stepsDone, stepsDone + mistakes);
+  useScreenTop(phase);
   useKeypadKeyboard(phase === 'playing', {
     onDigit: handleDigitAppend,
     onBackspace: handleBackspace,

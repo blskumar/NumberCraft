@@ -14,6 +14,8 @@ export interface Deps {
   consentBaseUrl: string;
   /** Secret salt for the erased-consent archive key (set via Secret Manager in prod). */
   archiveSalt: string;
+  /** False once the Auth account is deleted (its ID token stays valid for up to an hour). */
+  userExists: (uid: string) => Promise<boolean>;
 }
 
 export interface AuthLike {
@@ -42,9 +44,17 @@ export const sha256 = (s: string): string => createHash('sha256').update(s).dige
  * pending all fail closed, so those users have no leaderboard presence.
  */
 export async function requireConsent(deps: Deps, uid: string): Promise<void> {
-  const snap = await deps.db.doc(`consents/${uid}`).get();
-  const c = snap.data();
-  if (!snap.exists || !c || c.status !== 'granted' || c.version !== CONSENT_VERSION) {
+  await assertAccountExists(deps, uid);
+  assertConsent((await deps.db.doc(`consents/${uid}`).get()).data());
+}
+
+/** Stops a deleted account from writing orphan data. */
+export async function assertAccountExists(deps: Deps, uid: string): Promise<void> {
+  if (!(await deps.userExists(uid))) throw new HttpsError('unauthenticated', 'account-deleted');
+}
+
+export function assertConsent(c: FirebaseFirestore.DocumentData | undefined): void {
+  if (!c || c.status !== 'granted' || c.version !== CONSENT_VERSION) {
     throw new HttpsError('failed-precondition', 'consent-required');
   }
 }

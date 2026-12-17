@@ -112,3 +112,11 @@ describe('Equation Foundry Engine (lib/equation-foundry-engine.ts)', () => {
     assert.ok(close.points > 40 && close.points < 100);
   });
 });
+
+describe('whole-number division only', () => {
+  const t = (tileId: string, value: number): FoundryToken => ({ kind: 'tile', tileId, value });
+  it('rejects 7 ÷ 2 and accepts 8 ÷ 2', () => {
+    assert.equal(evaluateFoundryTokens([t('a', 7), { kind: 'op', op: '÷' }, t('b', 2)]).valid, false);
+    assert.equal(evaluateFoundryTokens([t('a', 8), { kind: 'op', op: '÷' }, t('b', 2)]).value, 4);
+  });
+});

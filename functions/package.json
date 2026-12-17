@@ -3,7 +3,7 @@
   "private": true,
   "description": "Server-side score validation, name moderation and parental-consent backend",
   "main": "dist/src/index.js",
-  "engines": { "node": "20" },
+  "engines": { "node": "22" },
   "scripts": {
     "sync-shared": "node scripts/sync-shared.mjs",
     "build": "node scripts/sync-shared.mjs && tsc -p tsconfig.json",
@@ -15,7 +15,7 @@
     "firebase-functions": "^6.3.0"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^22",
     "typescript": "5.9.3"
   }
 }

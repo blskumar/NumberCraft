@@ -48,11 +48,7 @@ export default function DailyMathQuoteCard({
     <motion.section
       aria-label="Daily mathematician quote"
       data-testid="daily-math-quote"
-      initial={
-        prefersReducedMotion
-          ? { opacity: 1, scale: 1 }
-          : { opacity: 0, scale: 0.975, y: 10 }
-      }
+      initial={false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{
         duration: prefersReducedMotion ? 0 : 0.42,

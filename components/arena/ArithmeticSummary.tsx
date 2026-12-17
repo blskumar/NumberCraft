@@ -25,7 +25,9 @@ export default function ArithmeticSummary({ r }: { r: ArithmeticCtx }) {
                   ? 'Mastery Par Beaten!'
                   : attempted === 0
                     ? 'Round Ended Early'
-                    : 'Strong Practice Round'}
+                    : (accuracyPercent ?? 0) >= 70
+                      ? 'Strong Practice Round'
+                      : 'Practice Round Complete'}
               </h2>
               <p className="mt-1 text-sm text-[#5A6572]">
                 {attempted > 0
@@ -53,7 +55,7 @@ export default function ArithmeticSummary({ r }: { r: ArithmeticCtx }) {
                 label: 'Solved',
                 value: `${solved} / ${attempted}`,
               },
-              { label: 'Accuracy', value: `${accuracyPercent}%` },
+              { label: 'Accuracy', value: accuracyPercent === null ? '—' : `${accuracyPercent}%` },
               {
                 label:
                   gameId === 'multiplication-mastery'

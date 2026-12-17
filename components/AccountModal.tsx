@@ -3,6 +3,7 @@
 import { useModalFocus } from '@/components/useModalFocus';
 import { motion } from 'motion/react';
 import { Sparkles, X } from 'lucide-react';
+import EraseGuestData from '@/components/account/EraseGuestData';
 import GuestAuthPanel from '@/components/account/GuestAuthPanel';
 import ProfileSection from '@/components/account/ProfileSection';
 import SignedInPanel from '@/components/account/SignedInPanel';
@@ -100,11 +101,17 @@ function AccountModalBody(props: AccountBodyProps) {
                   Free Trial Level Complete for {registrationGateGameTitle}
                 </p>
                 <p className="mt-1 leading-relaxed text-[#46515E]">
-                  Guest explorers can try 1 free level of every game. Create a{' '}
-                  <strong>100% free account</strong> with any email address (no
-                  payment or card required) to unlock unlimited levels and save
-                  scores to the Daily &amp; Weekly Top 10 Leaderboards.
+                  Ask a grown-up to help you make a <strong>free account</strong> (no
+                  card needed) to keep playing. Your notebook, dashboard and rules
+                  stay open without one.
                 </p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="mt-2 min-h-[44px] rounded-lg border border-[#D8D1C4] bg-white px-4 text-xs font-semibold text-[#1C232B]"
+                >
+                  Not now
+                </button>
               </div>
             </div>
           </div>
@@ -144,6 +151,7 @@ function AccountModalBody(props: AccountBodyProps) {
         </div>
 
         {section === 'profile' && <ProfileSection c={c} />}
+        {section === 'profile' && !isAuthenticated && <EraseGuestData />}
 
         {/* EMAIL AUTHENTICATION (SIGN IN / FREE REGISTRATION / RESET / SIGN-OUT) */}
         {section === 'auth' && (
@@ -154,6 +162,8 @@ function AccountModalBody(props: AccountBodyProps) {
 
         {c.errorMessage && (
           <div
+            key={c.errorMessage}
+            ref={reveal}
             role="alert"
             data-testid="account-modal-error"
             className="mt-3 rounded-lg border border-[#FECDD3] bg-[#FFF5F7] px-3 py-2.5 text-xs font-medium text-[#BE123C]"
@@ -164,6 +174,8 @@ function AccountModalBody(props: AccountBodyProps) {
 
         {c.statusMessage && (
           <p
+            key={c.statusMessage}
+            ref={reveal}
             data-testid="account-modal-status"
             className="mt-3 rounded-lg border border-[#D1FAE5] bg-[#F2FBF7] px-3 py-2 text-xs font-medium text-[#047857]"
           >
@@ -174,6 +186,9 @@ function AccountModalBody(props: AccountBodyProps) {
     </div>
   );
 }
+
+/** A long form on a phone: bring each new message into view. */
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 export default function AccountModal(props: AccountModalProps) {
   if (!props.open) return null;

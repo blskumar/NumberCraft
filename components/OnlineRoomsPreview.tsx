@@ -59,7 +59,7 @@ export default function OnlineRoomsPreview({
     const formatted = `${normalized.slice(0, 3)}-${normalized.slice(3)}`;
     setJoinFeedback({
       kind: 'info',
-      text: `Room ${formatted} format verified. Live cross-device Firestore room sync activates once you approve the full Firebase build.`,
+      text: `${formatted} looks like a room code, but online play is not available yet. You can play Factor Grid together on this device.`,
     });
   }
 
@@ -67,15 +67,15 @@ export default function OnlineRoomsPreview({
     <main className="mx-auto max-w-[1040px] px-4 py-8 sm:px-6 lg:px-8">
       <div className="border-b border-[#E5E0D5] pb-5">
         <p className="text-xs font-medium text-[#1D4ED8]">
-          Multiplayer UI Model · Child-Safe Private Codes
+          Coming soon · Private room codes
         </p>
         <h1 className="mt-1.5 font-display text-3xl font-semibold text-[#1C232B]">
           Online Room Codes
         </h1>
         <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-[#46515E]">
-          Play mathematics and probability matches across separate devices using
-          private 6-character codes. Rooms display only student nicknames—never
-          email addresses or open free-text chat.
+          Online play does not work yet. This page shows how private
+          6-character room codes will look. Rooms will show nicknames only—never
+          email addresses or free-text chat.
         </p>
       </div>
 
@@ -88,12 +88,11 @@ export default function OnlineRoomsPreview({
             />
             <div>
               <p className="text-sm font-semibold text-[#1C232B]">
-                Guest Mode Active — Optional Sign-In for Live Hosting
+                You are playing as a guest
               </p>
               <p className="mt-0.5 text-xs text-[#5A6572]">
-                In the full build, Google Sign-In verifies room ownership and
-                protects turn security rules. You can still inspect the room UI
-                flow below right now.
+                You can try the room screens below. Nothing is sent to another
+                device.
               </p>
             </div>
           </div>
@@ -102,7 +101,7 @@ export default function OnlineRoomsPreview({
             onClick={onOpenAccount}
             className="rounded-lg border border-[#D8D1C4] bg-[#FAF8F4] px-4 py-2 text-xs font-semibold text-[#1C232B] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors whitespace-nowrap"
           >
-            Preview Sign-In Flow
+            Sign In
           </button>
         </div>
       )}
@@ -115,7 +114,7 @@ export default function OnlineRoomsPreview({
               Host a Private Room
             </h2>
             <p className="mt-1.5 text-sm text-[#46515E]">
-              Generate a shareable 6-character code for{' '}
+              Preview a 6-character code for{' '}
               <strong className="font-semibold text-[#1C232B]">
                 Factor Grid · 1–{spec.boardMax}
               </strong>{' '}
@@ -209,8 +208,8 @@ export default function OnlineRoomsPreview({
               Join a Friend&apos;s Room
             </h2>
             <p className="mt-1.5 text-sm text-[#46515E]">
-              Enter the 6-character code shared by your classmate or teacher to
-              claim Seat 2 and sync the board.
+              Joining another device is not available yet. Check a code from your classmate or teacher
+              to see what it looks like.
             </p>
 
             <form onSubmit={handleJoinSubmit} className="mt-5 space-y-3">
@@ -256,12 +255,9 @@ export default function OnlineRoomsPreview({
 
           <div className="mt-6 border-t border-[#ECE7DD] pt-4 text-xs leading-relaxed text-[#5A6572]">
             <strong className="font-semibold text-[#1C232B]">
-              Full-Build Sync Architecture:
+              Playing with a friend today:
             </strong>{' '}
-            Uses Firestore <span className="font-mono">/rooms/{'{code}'}</span>{' '}
-            documents with real-time <span className="font-mono">onSnapshot</span>{' '}
-            listeners and participant-only security rules so only the two seated
-            players can submit validated moves.
+            choose Pass-and-Play in Factor Grid to take turns on one device.
           </div>
         </section>
       </div>

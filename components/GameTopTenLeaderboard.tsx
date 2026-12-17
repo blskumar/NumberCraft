@@ -14,6 +14,7 @@ import { subscribeToPeriodGameScores } from '@/lib/firebase';
 import {
   computeTopTenLeaderboard,
   formatIsoWeekRange,
+  getBoardDateKey,
   getIsoWeekKey,
   type CloudGameScoreRecord,
   type GameLeaderboardFilter,
@@ -28,7 +29,6 @@ import type { StudentProfile } from '@/lib/types';
 
 interface GameTopTenLeaderboardProps {
   profile: StudentProfile;
-  todayKey: string;
   onOpenRegister: () => void;
   onLaunchGame: (gameId: PlayableGameId) => void;
 }
@@ -57,7 +57,6 @@ function formatDateLabel(dateKey: string): string {
 
 export default function GameTopTenLeaderboard({
   profile,
-  todayKey,
   onOpenRegister,
   onLaunchGame,
 }: GameTopTenLeaderboardProps) {
@@ -67,6 +66,7 @@ export default function GameTopTenLeaderboard({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const todayKey = getBoardDateKey();
   const isSignedIn =
     profile.sessionKind === 'authenticated' && Boolean(profile.uid);
 
@@ -117,7 +117,7 @@ export default function GameTopTenLeaderboard({
 
   const periodLabel = useMemo(() => {
     if (period === 'day') {
-      return `Today · ${formatDateLabel(todayKey)}`;
+      return `Today · ${formatDateLabel(todayKey)}, India time`;
     }
     return `Week ${getIsoWeekKey(todayKey)} · ${formatIsoWeekRange(todayKey)}`;
   }, [period, todayKey]);
@@ -227,11 +227,17 @@ export default function GameTopTenLeaderboard({
               ·{' '}
               {board.currentUserRow ? (
                 <span>
-                  Ranked{' '}
-                  <strong className="font-mono font-semibold text-[#047857] tabular-nums">
-                    #{board.currentUserRow.rank}
-                  </strong>{' '}
-                  of {board.totalPlayersInPeriod} players (
+                  {board.currentUserRow.rank <= 10 ? (
+                    <>
+                      Ranked{' '}
+                      <strong className="font-mono font-semibold text-[#047857] tabular-nums">
+                        #{board.currentUserRow.rank}
+                      </strong>
+                    </>
+                  ) : (
+                    'Not in the Top 10 yet'
+                  )}{' '}
+                  (
                   <span className="font-mono font-semibold tabular-nums">
                     {board.currentUserRow.score} pts
                   </span>
@@ -342,7 +348,7 @@ export default function GameTopTenLeaderboard({
                 <th className="py-2 pr-3">Game</th>
                 <th className="py-2 pr-3">Tier</th>
                 <th className="py-2 pr-3 text-right">Accuracy</th>
-                <th className="py-2 pr-3 text-right">Rounds</th>
+                <th className="py-2 pr-3 text-right">Days</th>
                 <th className="py-2 text-right">Best Score</th>
               </tr>
             </thead>

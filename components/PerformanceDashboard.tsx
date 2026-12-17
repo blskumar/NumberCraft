@@ -290,7 +290,6 @@ export default function PerformanceDashboard({
       {/* TOP 10 PER-GAME DAILY & WEEKLY CLOUD LEADERBOARD */}
       <GameTopTenLeaderboard
         profile={profile}
-        todayKey={todayKey}
         onOpenRegister={onOpenRegister}
         onLaunchGame={onLaunchGame}
       />

@@ -38,7 +38,7 @@ export const MODERATION_MESSAGES: Record<ModerationReason, string> = {
   'too-short': `Names need at least ${NAME_MIN_LENGTH} characters.`,
   'too-long': `Names can be at most ${NAME_MAX_LENGTH} characters.`,
   charset:
-    'Use letters, numbers, spaces, dashes, dots or underscores only (no emoji or symbols).',
+    'Start with a letter or number; use letters, numbers, spaces, dashes, dots or underscores only.',
   pii: 'Please do not use an email, phone number, website or @handle as a name.',
   reserved: 'That name is reserved. Please pick another one.',
   inappropriate: 'That name is not allowed. Please pick a kind, friendly one.',
@@ -50,7 +50,8 @@ const INVISIBLE =
 
 // Letters + combining marks (Devanagari/Tamil/Telugu vowel signs), digits, and
 // the allowed punctuation (space - _ .).
-const ALLOWED = /^[\p{L}\p{M}\p{N} _.-]+$/u;
+// The first character must be a letter or digit, as firestore.rules requires.
+const ALLOWED = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _.-]*$/u;
 
 const LEET: Record<string, string> = {
   '0': 'o',
@@ -216,9 +217,9 @@ export function validateDisplayName(name: unknown): NameValidation {
   });
 
   if (clean.length === 0) return fail('empty');
-  const len = [...clean].length;
-  if (len < NAME_MIN_LENGTH) return fail('too-short');
-  if (len > NAME_MAX_LENGTH) return fail('too-long');
+  if ([...clean].length < NAME_MIN_LENGTH) return fail('too-short');
+  // UTF-16 length, the way firestore.rules counts it.
+  if (clean.length > NAME_MAX_LENGTH) return fail('too-long');
   if (looksLikePii(clean)) return fail('pii');
   if (!ALLOWED.test(clean)) return fail('charset');
 

@@ -2,6 +2,15 @@
 // import it and assert it still matches the client engines (lib/server-limits.test.ts).
 // These are PLAUSIBILITY bounds derived from the engine constants, not proof of play.
 
+/** Named database; must match firebase.json and firebase-applet-config.json. */
+export const FIRESTORE_DATABASE_ID = 'ai-studio-eb2d7427-0e3d-4e1f-ae8f-1222697a9655';
+
+/** Leaderboard days are India days (UTC+5:30). Mirrors lib/game-scores.ts. */
+export const BOARD_UTC_OFFSET_MINUTES = 330;
+/** Daily score entries are kept 90 days (privacy policy); TTL field expiresAt. */
+export const SCORE_TTL_MS = 90 * 24 * 3600_000;
+export const RATE_TTL_MS = 2 * 24 * 3600_000;
+
 export type GameId =
   | 'addition-attack'
   | 'subtraction-sprint'
@@ -44,7 +53,8 @@ export const ARITHMETIC_MAX_POINTS_PER_ANSWER = 37;
 export const ARITHMETIC_MIN_SECONDS_PER_ANSWER = 0.4;
 /** Sustained rate above this (answers/s) is flagged, not rejected. */
 export const ARITHMETIC_FLAG_ANSWERS_PER_SECOND = 1.5;
-export const ARITHMETIC_UNTIMED_MAX_SECONDS = 3600;
+/** Untimed practice is not ranked; this only has to stay within the round's lifetime. */
+export const ARITHMETIC_UNTIMED_MAX_SECONDS = 3 * 3600;
 
 /** TOTAL_ROUNDS in EquationFoundryArena / OddsUrnsArena */
 export const FOUNDRY_ROUNDS = 5;
