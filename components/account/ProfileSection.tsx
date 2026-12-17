@@ -41,7 +41,7 @@ export default function ProfileSection({ c }: { c: AccountCtx }) {
               maxLength={28}
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              className="flex-1 rounded-lg border border-[#D8D1C4] bg-white px-3 py-2 text-sm text-[#1C232B] focus:border-[#1D4ED8] focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-[#D8D1C4] bg-white px-3 py-2 text-sm text-[#1C232B] focus:border-[#1D4ED8] focus:outline-none"
             />
             <button
               type="submit"

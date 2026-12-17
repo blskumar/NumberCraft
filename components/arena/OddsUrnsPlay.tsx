@@ -106,6 +106,7 @@ export default function OddsUrnsPlay({ r }: { r: OddsUrnsCtx }) {
                           className="flex flex-col items-center gap-1"
                         >
                           <span
+                            role="img"
                             aria-label={m.label}
                             className="h-10 w-10 rounded-full shadow-[inset_0_2px_4px_rgba(255,255,255,0.5),0_4px_8px_rgba(28,35,43,0.18)]"
                             style={{ background: MARBLE_GRADIENTS[m.kind] }}
@@ -268,7 +269,7 @@ export default function OddsUrnsPlay({ r }: { r: OddsUrnsCtx }) {
                   className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#047857]/45 bg-[#ECFDF5] px-5 py-3 text-sm font-semibold text-[#047857] shadow-[0_2px_0_#A7F3D0] hover:bg-[#D1FAE5] disabled:opacity-40 transition-colors"
                 >
                   <Landmark className="h-4 w-4" aria-hidden="true" />
-                  Bank {currentPot} pts
+                  {currentPot > 0 ? `Bank ${currentPot} pts` : 'Draw first to build points'}
                 </button>
               </div>
             </div>

@@ -53,6 +53,8 @@ import type {
 } from '@/lib/types';
 
 interface StudioHubProps {
+  /** Date the server rendered with; replaced by the browser's date after mount. */
+  initialDateKey: string;
   ageTier: AgeTier;
   playerName?: string;
   isSignedIn?: boolean;
@@ -87,6 +89,7 @@ const MARBLE_SPECS = [
 
 export default function StudioHub({
   ageTier,
+  initialDateKey,
   playerName,
   isSignedIn = false,
   guestLockedGames = {},
@@ -103,7 +106,7 @@ export default function StudioHub({
   dailyProblemGoal,
 }: StudioHubProps) {
   const activeSpec = TIER_SPECS[ageTier];
-  const todayKey = useMemo(() => getLocalDateKey(), []);
+  const [todayKey, setTodayKey] = useState(initialDateKey);
   const todayPuzzle = useMemo(
     () => generateDailyPuzzle(todayKey, ageTier),
     [todayKey, ageTier]
@@ -151,6 +154,7 @@ export default function StudioHub({
   useEffect(() => {
     const tick = () => {
       const now = new Date();
+      setTodayKey(getLocalDateKey(now));
       setNextDailyCountdown(formatCountdownClock(getSecondsUntilNextDaily(now)));
       const hour = now.getHours();
       setCurrentHour((prev) => (prev === hour ? prev : hour));

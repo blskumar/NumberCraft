@@ -111,7 +111,7 @@ export default function FoundryPlay({ r }: { r: FoundryCtx }) {
               </div>
 
               {/* Expression Bench (Clickable tokens to remove) */}
-              <div className="mt-5">
+              <div className="mt-5" onMouseDown={(e) => e.preventDefault()}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-[#5A6572]">
                     Expression Bench{' '}
@@ -146,7 +146,7 @@ export default function FoundryPlay({ r }: { r: FoundryCtx }) {
                   className="mt-2.5 flex min-h-[76px] flex-wrap items-center gap-2 rounded-xl border border-dashed border-[#D2C9B8] bg-[#FAF8F4] p-3.5"
                 >
                   {tokens.length === 0 ? (
-                    <span className="text-xs text-[#737E8A]">
+                    <span className="text-xs text-[#5A6572]">
                       Select ceramic number tiles and operators below to forge{' '}
                       <strong className="font-mono text-[#1C232B]">
                         {puzzle.target}
@@ -181,7 +181,7 @@ export default function FoundryPlay({ r }: { r: FoundryCtx }) {
               </div>
 
               {/* Ceramic Number Tiles */}
-              <div className="mt-6">
+              <div className="mt-6" onMouseDown={(e) => e.preventDefault()}>
                 <p className="text-xs font-semibold text-[#1C232B]">
                   Available Number Tiles{' '}
                   <span className="font-normal text-[#5A6572]">
@@ -220,7 +220,7 @@ export default function FoundryPlay({ r }: { r: FoundryCtx }) {
                 <p className="text-xs font-semibold text-[#1C232B]">
                   Operator Keys ({activeTierSpec.label} Set)
                 </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-2" onMouseDown={(e) => e.preventDefault()}>
                   {puzzle.allowedOperators.map((op) => (
                     <button
                       key={op}
@@ -383,7 +383,7 @@ export default function FoundryPlay({ r }: { r: FoundryCtx }) {
                 </span>
               </div>
               {history.length === 0 ? (
-                <p className="mt-2.5 text-xs text-[#737E8A]">
+                <p className="mt-2.5 text-xs text-[#5A6572]">
                   Your forged expressions and scores for each round appear here.
                 </p>
               ) : (

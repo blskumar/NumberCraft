@@ -3,6 +3,8 @@
 import { useCallback } from 'react';
 import {
   clearAllLocalProgress,
+  loadDailyCompletions,
+  loadMatches,
   loadProfile,
   saveDailyCompletions,
   saveMatches,
@@ -12,7 +14,7 @@ import {
   createSampleDashboardData,
   isSampleDailyCompletion,
 } from '@/lib/performance-dashboard';
-import type { MatchRecord } from '@/lib/types';
+import type { DailyChallengeCompletion, MatchRecord } from '@/lib/types';
 import type { AppData } from './useAppData';
 
 /** Real matches + fresh samples (plus any extras), newest first. */
@@ -44,50 +46,42 @@ export function useSampleData({
     matchesRef, dailyRef, setMatches, setEarnedBadges, setDailyCompletions,
   ]);
 
+  // Every change starts from what is stored now, not from this tab's possibly stale state.
+  const commit = useCallback(
+    (nextMatches: MatchRecord[], nextDaily?: DailyChallengeCompletion[]) => {
+      matchesRef.current = nextMatches;
+      setMatches(nextMatches);
+      saveMatches(nextMatches);
+      if (!nextDaily) return;
+      dailyRef.current = nextDaily;
+      setDailyCompletions(nextDaily);
+      saveDailyCompletions(nextDaily);
+    },
+    [setMatches, matchesRef, setDailyCompletions, dailyRef]
+  );
+
   const handleLoadSampleMatches = useCallback(() => {
-    setMatches((prev) => {
-      const merged = withSamples(prev);
-      matchesRef.current = merged;
-      saveMatches(merged);
-      return merged;
-    });
-  }, [setMatches, matchesRef]);
+    commit(withSamples(loadMatches()));
+  }, [commit]);
 
   const handleClearSampleMatches = useCallback(() => {
-    setMatches((prev) => {
-      const realOnly = prev.filter((m) => !isSampleMatch(m));
-      matchesRef.current = realOnly;
-      saveMatches(realOnly);
-      return realOnly;
-    });
-    setDailyCompletions((prev) => {
-      const realDaily = prev.filter((c) => !isSampleDailyCompletion(c));
-      dailyRef.current = realDaily;
-      saveDailyCompletions(realDaily);
-      return realDaily;
-    });
-  }, [setMatches, matchesRef, setDailyCompletions, dailyRef]);
+    commit(
+      loadMatches().filter((m) => !isSampleMatch(m)),
+      loadDailyCompletions().filter((c) => !isSampleDailyCompletion(c))
+    );
+  }, [commit]);
 
   const handleLoadSampleDashboard = useCallback(() => {
     const { sampleMatches, sampleDaily } = createSampleDashboardData();
-    setMatches((prev) => {
-      const merged = withSamples(prev, sampleMatches);
-      matchesRef.current = merged;
-      saveMatches(merged);
-      return merged;
-    });
-    setDailyCompletions((prev) => {
-      const realOnly = prev.filter((c) => !isSampleDailyCompletion(c));
-      const existingDates = new Set(realOnly.map((c) => c.dateKey));
-      const mergedDaily = [
-        ...realOnly,
-        ...sampleDaily.filter((c) => !existingDates.has(c.dateKey)),
-      ].sort((a, b) => (a.dateKey < b.dateKey ? 1 : -1));
-      dailyRef.current = mergedDaily;
-      saveDailyCompletions(mergedDaily);
-      return mergedDaily;
-    });
-  }, [setMatches, matchesRef, setDailyCompletions, dailyRef]);
+    const realOnly = loadDailyCompletions().filter((c) => !isSampleDailyCompletion(c));
+    const existingDates = new Set(realOnly.map((c) => c.dateKey));
+    commit(
+      withSamples(loadMatches(), sampleMatches),
+      [...realOnly, ...sampleDaily.filter((c) => !existingDates.has(c.dateKey))].sort((a, b) =>
+        a.dateKey < b.dateKey ? 1 : -1
+      )
+    );
+  }, [commit]);
 
   return {
     handleClearLocalProgress,

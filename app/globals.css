@@ -610,3 +610,9 @@ html[data-theme="dark"] [style*="color: rgb(180, 83, 9)"] { color: #FBBF24 !impo
 html[data-theme="dark"] [style*="color:#1D4ED8" i] { color: #60A5FA !important; }
 html[data-theme="dark"] [style*="color:#047857" i] { color: #34D399 !important; }
 html[data-theme="dark"] [style*="color:#B45309" i] { color: #FBBF24 !important; }
+
+/* 10-11px labels are hard to read, especially for the youngest tier. */
+.text-\[10px\],
+.text-\[11px\] {
+  font-size: 12px;
+}

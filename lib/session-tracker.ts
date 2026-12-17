@@ -11,6 +11,7 @@ export interface ArenaSessionStats {
   matchesRecorded: number;
   newlyEarnedSeals: string[];
   nextSeal: AchievementStatus | null;
+  allSealsEarned: boolean;
 }
 
 export const ACTIVE_GAME_TABS: ReadonlySet<StudioTab> = new Set<StudioTab>([
@@ -43,9 +44,18 @@ export function formatElapsedSessionClock(totalSeconds: number): string {
  * shows actionable progress toward the student's next milestone.
  */
 export function selectNextMasterySeal(
-  evaluation: AchievementEvaluation
+  evaluation: AchievementEvaluation,
+  arenaTab?: StudioTab
 ): AchievementStatus | null {
-  const unearned = evaluation.statuses.filter((s) => !s.earned);
+  // Only advertise seals the current arena can earn: Daily seals in Daily, the rest in Factor Grid.
+  const unearned = evaluation.statuses.filter(
+    (s) =>
+      !s.earned &&
+      (!arenaTab ||
+        (arenaTab === 'daily'
+          ? s.definition.id.startsWith('daily-')
+          : arenaTab === 'play-factor-grid' && !s.definition.id.startsWith('daily-')))
+  );
   if (unearned.length === 0) return null;
   // Prefer the seal with the highest completion percentage (closest to unlock)
   return [...unearned].sort((a, b) => {
@@ -81,6 +91,7 @@ export function buildEndOfSessionSummary(params: {
     accuracyPercent,
     matchesRecorded: Math.max(0, Math.floor(params.matchesRecorded)),
     newlyEarnedSeals: params.newlyEarnedSeals,
-    nextSeal: selectNextMasterySeal(params.evaluation),
+    nextSeal: selectNextMasterySeal(params.evaluation, params.arenaTab),
+    allSealsEarned: params.evaluation.statuses.every((s) => s.earned),
   };
 }

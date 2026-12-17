@@ -57,6 +57,8 @@ export const PROFANITY_SUBSTRING: readonly string[] = [
   // English
   'fuck',
   'motherfucker',
+  'fvck',
+  'phuck',
   'bitch',
   'asshole',
   'dumbass',

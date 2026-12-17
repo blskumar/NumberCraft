@@ -1,20 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import TopNav, { type StudioTab } from '@/components/TopNav';
 import StudioHub from '@/components/StudioHub';
-import FactorGridPrototype from '@/components/FactorGridPrototype';
-import ArithmeticArena from '@/components/ArithmeticArena';
-import EquationFoundryArena from '@/components/EquationFoundryArena';
-import OddsUrnsArena from '@/components/OddsUrnsArena';
-import DailyChallengeArena from '@/components/DailyChallengeArena';
-import OnlineRoomsPreview from '@/components/OnlineRoomsPreview';
-import MasteryNotebook from '@/components/MasteryNotebook';
-import PerformanceDashboard from '@/components/PerformanceDashboard';
-import GameRulesGuide from '@/components/GameRulesGuide';
-import AccountModal from '@/components/AccountModal';
 import MasteryProgressBar from '@/components/MasteryProgressBar';
 import SessionElapsedTimer from '@/components/SessionElapsedTimer';
 import ConfettiCelebration from '@/components/ConfettiCelebration';
@@ -23,6 +14,7 @@ import GameArenaShell from '@/components/app/GameArenaShell';
 import { TAB_DEST_LABELS, resolveGameIdForTab } from '@/components/app/appHelpers';
 import { useAccountModal } from '@/components/app/useAccountModal';
 import { useAppData } from '@/components/app/useAppData';
+import { useScreenTop } from '@/components/arena/useScreenTop';
 import { useAuthWatch } from '@/components/app/useAuthWatch';
 import { useHydration } from '@/components/app/useHydration';
 import { useMatchRecording } from '@/components/app/useMatchRecording';
@@ -42,13 +34,29 @@ import {
   type PlayableGameId,
 } from '@/lib/guest-trial';
 
-export default function NumbercraftApp() {
+// Only the hub ships up front; each screen (and recharts with it) downloads when first opened.
+const loading = () => <p role="status" className="p-10 text-center text-sm text-[#5A6572]">Loading…</p>;
+const FactorGridPrototype = dynamic(() => import('@/components/FactorGridPrototype'), { loading });
+const ArithmeticArena = dynamic(() => import('@/components/ArithmeticArena'), { loading });
+const EquationFoundryArena = dynamic(() => import('@/components/EquationFoundryArena'), { loading });
+const OddsUrnsArena = dynamic(() => import('@/components/OddsUrnsArena'), { loading });
+const DailyChallengeArena = dynamic(() => import('@/components/DailyChallengeArena'), { loading });
+const OnlineRoomsPreview = dynamic(() => import('@/components/OnlineRoomsPreview'), { loading });
+const MasteryNotebook = dynamic(() => import('@/components/MasteryNotebook'), { loading });
+const PerformanceDashboard = dynamic(() => import('@/components/PerformanceDashboard'), { loading });
+const GameRulesGuide = dynamic(() => import('@/components/GameRulesGuide'), { loading });
+const AccountModal = dynamic(() => import('@/components/AccountModal'));
+
+export default function NumbercraftApp({ serverDateKey }: { serverDateKey: string }) {
   const searchParams = useSearchParams();
   const autoStartParam = searchParams.get('autostart') === '1';
 
   const [activeTab, setActiveTab] = useState<StudioTab>(
     autoStartParam ? 'play-factor-grid' : 'studio'
   );
+
+  // "Play pass-and-play now" in Rooms preselects that mode.
+  const [factorMode, setFactorMode] = useState<'local' | undefined>(undefined);
 
   const data = useAppData();
   const { profile, matches, earnedBadges, dailyCompletions, storedGuestTrials } = data;
@@ -62,6 +70,10 @@ export default function NumbercraftApp() {
   const { themePreference, handleChangeTheme, handleChangeTier, handleToggleSound } = profileActions;
   const hydrated = useHydration(data, profileActions.setThemePreference);
   useAuthWatch(data, hydrated);
+
+  // Demo (sample) days feed the dashboard charts only, never "today's puzzle is done".
+  const realDaily = useMemo(() => dailyCompletions.filter((c) => !c.isSample), [dailyCompletions]);
+  const paused = pendingLeaveTab !== null;
 
   const isSignedIn =
     profile.sessionKind === 'authenticated' && Boolean(profile.uid);
@@ -123,16 +135,19 @@ export default function NumbercraftApp() {
   const recording = useMatchRecording(data, session.sessionAccumulatorRef);
   const sampleData = useSampleData(data);
 
+  useScreenTop(activeTab, true);
+
   // Server-timed round token: opened when a signed-in player enters a game
   // screen (and re-opened after each submit by saveCloudGameScore). Guests and
   // non-game tabs never touch Firebase.
   const signedInUid =
     profile.sessionKind === 'authenticated' ? profile.uid : undefined;
   useEffect(() => {
-    if (!signedInUid) return;
+    // Mid-round the arena keeps its tier, so the open server round must be left alone.
+    if (!signedInUid || session.roundActiveRef.current) return;
     const gameId = resolveGameIdForTab(activeTab, activeArithmeticGame);
-    if (gameId) void beginCloudRound(gameId, data.profileRef.current.ageTier);
-  }, [signedInUid, activeTab, activeArithmeticGame, data.profileRef]);
+    if (gameId) beginCloudRound(gameId, profile.ageTier);
+  }, [signedInUid, activeTab, activeArithmeticGame, profile.ageTier, session.roundActiveRef]);
 
   return (
     <div className="paper-grid flex min-h-screen flex-col">
@@ -197,7 +212,8 @@ export default function NumbercraftApp() {
         tabIndex={-1}
         className="flex-1 outline-none"
       >
-        <AnimatePresence mode="wait">
+        {/* initial={false}: the server-rendered page must be visible before scripts run. */}
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeTab}
             id={activeTabA11y.containerId}
@@ -211,6 +227,7 @@ export default function NumbercraftApp() {
           >
             {activeTab === 'studio' && (
               <StudioHub
+                initialDateKey={serverDateKey}
                 ageTier={profile.ageTier}
                 playerName={profile.displayName}
                 isSignedIn={isSignedIn}
@@ -226,7 +243,7 @@ export default function NumbercraftApp() {
                 onOpenRooms={() => requestNavigateTab('rooms')}
                 matches={matches}
                 matchesCount={matches.length}
-                dailyCompletions={dailyCompletions}
+                dailyCompletions={realDaily}
                 dailyProblemGoal={profile.dailyProblemGoal}
               />
             )}
@@ -243,7 +260,8 @@ export default function NumbercraftApp() {
                   playerName={profile.displayName}
                   soundEnabled={profile.soundEnabled}
                   onToggleSound={handleToggleSound}
-                  dailyCompletions={dailyCompletions}
+                  dailyCompletions={realDaily}
+                  paused={paused}
                   achievementEvaluation={achievementEvaluation}
                   onCompleteDaily={recording.handleCompleteDaily}
                   onRoundProgress={session.handleRoundProgress}
@@ -277,8 +295,9 @@ export default function NumbercraftApp() {
                 announce={`${activeTabA11y.regionLabel} active.`}
               >
                 <ArithmeticArena
-                  key={activeArithmeticGame}
                   initialGameId={activeArithmeticGame}
+                  paused={paused}
+                  onGameChange={nav.setActiveArithmeticGame}
                   ageTier={profile.ageTier}
                   onChangeTier={handleChangeTier}
                   playerName={profile.displayName}
@@ -312,7 +331,9 @@ export default function NumbercraftApp() {
                     onOpenRooms={() => requestNavigateTab('rooms')}
                     onOpenNotebook={() => requestNavigateTab('notebook')}
                     onRecordMatch={recording.handleRecordMatch}
-                    autoStart={autoStartParam}
+                    autoStart={autoStartParam && !guestLockedGames['factor-grid']}
+                    initialMode={factorMode}
+                    onRoundProgress={session.handleRoundProgress}
                     guestTrialLocked={guestLockedGames['factor-grid']}
                     onRequireRegistration={() =>
                       openRegistrationGate('factor-grid')
@@ -376,9 +397,10 @@ export default function NumbercraftApp() {
                 onOpenAccount={() =>
                   openAccountModal({ section: 'auth', authMode: 'signup' })
                 }
-                onLaunchLocalFactorGrid={() =>
-                  requestNavigateTab('play-factor-grid')
-                }
+                onLaunchLocalFactorGrid={() => {
+                  setFactorMode('local');
+                  requestNavigateTab('play-factor-grid');
+                }}
               />
             )}
 
@@ -423,31 +445,34 @@ export default function NumbercraftApp() {
         open={pendingLeaveTab !== null && pendingSessionSummary !== null}
         summary={pendingSessionSummary}
         destinationLabel={
-          pendingLeaveTab ? TAB_DEST_LABELS[pendingLeaveTab] : 'Games Studio'
+          pendingLeaveTab ? TAB_DEST_LABELS[pendingLeaveTab] : 'Games'
         }
         onConfirmLeave={nav.handleConfirmLeaveArena}
         onStayInArena={nav.handleStayInArena}
       />
 
-      <AccountModal
-        open={account.accountOpen}
-        onClose={() => {
-          account.closeAccountModal();
-          recording.setRecentlyUnlockedBadgeIds([]);
-        }}
-        initialSection={account.accountInitialSection}
-        initialAuthMode={account.accountInitialAuthMode}
-        registrationGateGameTitle={account.registrationGateGameTitle}
-        profile={profile}
-        matchCount={matches.length}
-        achievementEvaluation={achievementEvaluation}
-        recentlyUnlockedBadgeIds={recording.recentlyUnlockedBadgeIds}
-        themePreference={themePreference}
-        onChangeTheme={handleChangeTheme}
-        onUpdateProfile={profileActions.handleUpdateProfile}
-        onClearLocalProgress={sampleData.handleClearLocalProgress}
-        onOpenNotebook={() => requestNavigateTab('notebook')}
-      />
+      {/* Mounted only when open: server-rendering a lazy component preloads its chunk without the CSP nonce. */}
+      {account.accountOpen && (
+        <AccountModal
+          open
+          onClose={() => {
+            account.closeAccountModal();
+            recording.setRecentlyUnlockedBadgeIds([]);
+          }}
+          initialSection={account.accountInitialSection}
+          initialAuthMode={account.accountInitialAuthMode}
+          registrationGateGameTitle={account.registrationGateGameTitle}
+          profile={profile}
+          matchCount={matches.length}
+          achievementEvaluation={achievementEvaluation}
+          recentlyUnlockedBadgeIds={recording.recentlyUnlockedBadgeIds}
+          themePreference={themePreference}
+          onChangeTheme={handleChangeTheme}
+          onUpdateProfile={profileActions.handleUpdateProfile}
+          onClearLocalProgress={sampleData.handleClearLocalProgress}
+          onOpenNotebook={() => requestNavigateTab('notebook')}
+        />
+      )}
     </div>
   );
 }

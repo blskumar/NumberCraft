@@ -11,10 +11,12 @@ import { clampDailyProblemGoal, DAILY_PROBLEM_GOAL } from '@/lib/daily-goal';
 import {
   buildSanitizedScorePayload,
   getIsoWeekKey,
+  getPeriodDateKeys,
   type CloudGameScoreRecord,
   type LeaderboardPeriod,
 } from '@/lib/game-scores';
-import type { PlayableGameId } from '@/lib/guest-trial';
+import { createRoundBook } from '@/lib/cloud-round';
+import { PLAYABLE_GAME_IDS, type PlayableGameId } from '@/lib/guest-trial';
 import type { AgeTier } from '@/lib/types';
 
 export type { User };
@@ -135,6 +137,9 @@ export function formatFirebaseAuthError(error: unknown): string {
   const code = errorCode(error);
   if (IS_DEV && code) console.warn(`Auth error: ${code}`);
   if (error instanceof AppAuthError) return error.message;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'You seem to be offline. Check your connection and try again.';
+  }
   switch (code) {
     case 'auth/email-already-in-use':
       return "We couldn't create that account. If you already registered, use Sign In or Reset Password.";
@@ -449,7 +454,17 @@ export async function readOwnConsentDoc(uid: string): Promise<Record<string, unk
 }
 
 /** One open round token per game, created by startRound (server-timed). */
-const openRounds = new Map<PlayableGameId, string>();
+const rounds = createRoundBook(
+  async (gameId, tier) => {
+    const auth = await getFirebaseAuth();
+    if (!auth.currentUser) return null;
+    return (await callFunction<{ roundId: string }>('startRound', { gameId, tier })).roundId;
+  },
+  undefined,
+  (error) => {
+    if (IS_DEV) console.warn(`startRound failed: ${errorCode(error)}`);
+  }
+);
 
 /**
  * Asks the server to open a round for this game (call when the player
@@ -457,17 +472,8 @@ const openRounds = new Map<PlayableGameId, string>();
  * effort: failures (no consent, unverified email, offline) just mean the
  * score will not be posted. Guests must not call this.
  */
-export async function beginCloudRound(gameId: PlayableGameId, tier: AgeTier): Promise<void> {
-  if (!CLOUD_SCORES_ENABLED) return;
-  try {
-    const auth = await getFirebaseAuth();
-    if (!auth.currentUser) return;
-    const { roundId } = await callFunction<{ roundId: string }>('startRound', { gameId, tier });
-    openRounds.set(gameId, roundId);
-  } catch (error) {
-    openRounds.delete(gameId);
-    if (IS_DEV) console.warn(`startRound failed: ${errorCode(error)}`);
-  }
+export function beginCloudRound(gameId: PlayableGameId, tier: AgeTier): void {
+  if (CLOUD_SCORES_ENABLED) rounds.begin(gameId, tier);
 }
 
 export interface CloudScoreResult {
@@ -487,6 +493,8 @@ export async function saveCloudGameScore(params: {
   displayName?: string;
   gameId: PlayableGameId;
   tier: AgeTier;
+  /** Tier chosen now, for the next round (it may have changed during this one). */
+  nextTier?: AgeTier;
   score: number;
   accuracyPercent: number;
   dateKey?: string;
@@ -496,8 +504,7 @@ export async function saveCloudGameScore(params: {
     ...params,
     displayName: params.displayName ?? 'Player',
   });
-  const roundId = openRounds.get(sanitized.gameId);
-  openRounds.delete(sanitized.gameId);
+  const pendingRound = rounds.take(sanitized.gameId);
   if (!CLOUD_SCORES_ENABLED) {
     throw new AppAuthError('app/scores-disabled', 'Online scores are switched off.');
   }
@@ -506,6 +513,7 @@ export async function saveCloudGameScore(params: {
     if (!auth.currentUser || auth.currentUser.uid !== sanitized.uid) {
       throw new AppAuthError('app/not-signed-in', 'Sign in to save scores.');
     }
+    const roundId = await pendingRound;
     if (!roundId) {
       throw new AppAuthError('app/no-round', 'Score was not saved (no active round).');
     }
@@ -521,8 +529,8 @@ export async function saveCloudGameScore(params: {
     if (IS_DEV) console.warn(`submitScore failed: ${errorCode(error)}`);
     throw new AppAuthError('app/score-rejected', 'Score could not be saved right now.');
   } finally {
-    // Next replay of this game gets a fresh server-timed round.
-    void beginCloudRound(sanitized.gameId, sanitized.tier);
+    // Next replay of this game gets a fresh server-timed round (unless one is already open).
+    if (!rounds.has(sanitized.gameId)) beginCloudRound(sanitized.gameId, params.nextTier ?? sanitized.tier);
   }
 }
 
@@ -541,7 +549,7 @@ export function subscribeToPeriodGameScores(params: {
     params.onError?.('Sign in with a free account to see the live Top 10.');
     return () => {};
   }
-  let unsub: Unsubscribe | null = null;
+  const unsubs: Unsubscribe[] = [];
   let cancelled = false;
   const fail = (message: string) => {
     if (!cancelled) params.onError?.(message);
@@ -556,69 +564,69 @@ export function subscribeToPeriodGameScores(params: {
       ]);
       await auth.authStateReady();
       if (cancelled) return;
-      if (!auth.currentUser) {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
         fail('Sign in with a free account to see the live Top 10.');
         return;
       }
       const col = fs.collection(db, 'gameScores');
-      let q;
-      if (params.period === 'day') {
-        q = fs.query(col, fs.where('dateKey', '==', params.todayKey), fs.limit(250));
-      } else {
-        const [y, m, d] = params.todayKey.split('-').map(Number);
-        const day = new Date(Date.UTC(y, m - 1, d));
-        const dow = day.getUTCDay() || 7;
-        const iso = (offset: number) =>
-          new Date(day.getTime() + (offset - dow + 1) * 86400000)
-            .toISOString()
-            .slice(0, 10);
-        q = fs.query(
+      const days = getPeriodDateKeys(params.period, params.todayKey);
+      const inPeriod = fs.where('dateKey', 'in', days);
+      // Best scores per game, so no game or weekday can crowd out another. 10 players
+      // x one doc per day covers the Top 10. Needs the index in firestore.indexes.json.
+      // shortcut: reads up to 7 x 70 docs per viewer; aggregate server-side if that costs too much.
+      const queries = PLAYABLE_GAME_IDS.map((gameId) =>
+        fs.query(
           col,
-          fs.where('dateKey', '>=', iso(0)),
-          fs.where('dateKey', '<=', iso(6)),
-          fs.limit(250)
-        );
-      }
-      unsub = fs.onSnapshot(
-        q,
-        (snapshot) => {
-          const rows: CloudGameScoreRecord[] = [];
-          snapshot.forEach((docSnap) => {
-            const d = docSnap.data();
-            const dateKey = String(d.dateKey ?? params.todayKey);
-            const createdAtMs =
-              typeof d.createdAt?.toMillis === 'function'
-                ? d.createdAt.toMillis()
-                : Date.now();
-            rows.push({
-              id: docSnap.id,
-              uid: String(d.uid ?? ''),
-              displayName: String(d.displayName ?? 'Scholar'),
-              gameId: d.gameId as PlayableGameId,
-              gameTitle: String(d.gameTitle ?? 'Game'),
-              tier:
-                d.tier === 'explorers' ||
-                d.tier === 'challengers' ||
-                d.tier === 'strategists'
-                  ? d.tier
-                  : 'challengers',
-              score: typeof d.score === 'number' ? d.score : 0,
-              accuracyPercent:
-                typeof d.accuracyPercent === 'number' ? d.accuracyPercent : 0,
-              dateKey,
-              weekKey: getIsoWeekKey(dateKey),
-              visibility: 'public',
-              createdAtMs,
-            });
-          });
-          if (!cancelled) params.onUpdate(rows);
-        },
-        (error) => {
-          if (IS_DEV) console.warn(`Leaderboard failed: ${errorCode(error)}`);
-          fail('Unable to load scores.');
-        }
+          fs.where('gameId', '==', gameId),
+          inPeriod,
+          fs.orderBy('score', 'desc'),
+          fs.limit(10 * days.length)
+        )
       );
-      if (cancelled) unsub();
+      // The player's own rows, even when they are far below the cut.
+      queries.push(fs.query(col, fs.where('uid', '==', uid), inPeriod));
+      const parts: (CloudGameScoreRecord[] | undefined)[] = queries.map(() => undefined);
+
+      const toRecord = (id: string, d: import('firebase/firestore').DocumentData): CloudGameScoreRecord => {
+        const dateKey = String(d.dateKey ?? params.todayKey);
+        return {
+          id,
+          uid: String(d.uid ?? ''),
+          displayName: String(d.displayName ?? 'Scholar'),
+          gameId: d.gameId as PlayableGameId,
+          gameTitle: String(d.gameTitle ?? 'Game'),
+          tier:
+            d.tier === 'explorers' || d.tier === 'challengers' || d.tier === 'strategists'
+              ? d.tier
+              : 'challengers',
+          score: typeof d.score === 'number' ? d.score : 0,
+          accuracyPercent: typeof d.accuracyPercent === 'number' ? d.accuracyPercent : 0,
+          dateKey,
+          weekKey: getIsoWeekKey(dateKey),
+          visibility: 'public',
+          createdAtMs:
+            typeof d.createdAt?.toMillis === 'function' ? d.createdAt.toMillis() : Date.now(),
+        };
+      };
+
+      queries.forEach((q, index) => {
+        unsubs.push(
+          fs.onSnapshot(
+            q,
+            (snapshot) => {
+              parts[index] = snapshot.docs.map((doc) => toRecord(doc.id, doc.data()));
+              if (cancelled || parts.some((part) => !part)) return;
+              const byId = new Map(parts.flatMap((part) => part ?? []).map((r) => [r.id, r]));
+              params.onUpdate([...byId.values()]);
+            },
+            (error) => {
+              if (IS_DEV) console.warn(`Leaderboard failed: ${errorCode(error)}`);
+              fail('Unable to load scores.');
+            }
+          )
+        );
+      });
     } catch {
       fail('Unable to load scores.');
     }
@@ -626,6 +634,6 @@ export function subscribeToPeriodGameScores(params: {
 
   return () => {
     cancelled = true;
-    unsub?.();
+    unsubs.forEach((unsubscribe) => unsubscribe());
   };
 }

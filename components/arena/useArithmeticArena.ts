@@ -1,3 +1,5 @@
+import { useHeld } from './useHeld';
+import { useScreenTop } from './useScreenTop';
 import { useKeypadKeyboard } from './useKeypadKeyboard';
 import { useRoundProgress } from './useRoundProgress';
 import { ArenaBaseProps, ArenaPhase } from './arena-shared';
@@ -12,17 +14,20 @@ export interface ArithmeticArenaProps extends ArenaBaseProps {
   initialGameId: ArithmeticGameId;
   onRecordMatch: (record: MatchRecord) => void;
   matches: MatchRecord[];
+  /** Tells the app which game is on screen (it opens the matching cloud round). */
+  onGameChange?: (gameId: ArithmeticGameId) => void;
   isGameLockedForGuest?: (gameId: ArithmeticGameId) => boolean;
   onRequireRegistration?: (gameId: ArithmeticGameId) => void;
 }
 
 export function useArithmeticArena(props: ArithmeticArenaProps) {
   const {
-    initialGameId, ageTier, onChangeTier, playerName, soundEnabled,
+    initialGameId, onChangeTier, playerName, soundEnabled,
     onToggleSound, onBackToStudio, onOpenNotebook, onRecordMatch, matches,
-    isGameLockedForGuest, onRequireRegistration,
+    isGameLockedForGuest, onRequireRegistration, onGameChange, paused,
   } = props;
   const [gameId, setGameId] = useState<ArithmeticGameId>(initialGameId);
+  useEffect(() => onGameChange?.(gameId), [gameId, onGameChange]);
   const [pace, setPace] = useState<ArithmeticPace>('standard');
   const [untimed, setUntimed] = useState(false);
   const [startStage, setStartStage] = useState<number>(1);
@@ -37,6 +42,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
   );
 
   const [phase, setPhase] = useState<ArenaPhase>('setup');
+  const ageTier = useHeld(props.ageTier, phase === 'playing');
   const [problem, setProblem] = useState<ArithmeticProblem | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [showHint, setShowHint] = useState(false);
@@ -205,7 +211,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
 
   // Countdown / Elapsed timer during active play
   useEffect(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || paused) return;
     const totalSeconds = ARITHMETIC_PACES[pace].seconds;
     const interval = window.setInterval(() => {
       const nextElapsed = statsRef.current.elapsedSeconds + 1;
@@ -223,7 +229,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [phase, untimed, pace, finalizeRound]);
+  }, [phase, paused, untimed, pace, finalizeRound]);
 
   const submitAnswer = useCallback(
     (rawInput: string) => {
@@ -321,7 +327,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
             }
           : {
               kind: 'wrong',
-              text: `${problem.left} ${problem.operator} ${problem.right} = ${problem.answer}`,
+              text: `Not quite: ${problem.left} ${problem.operator} ${problem.right} = ${problem.answer}. You typed ${numeric}.`,
             }
       );
 
@@ -361,7 +367,10 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
     setInputValue((prev) => prev.slice(0, -1));
   }, []);
 
-  useRoundProgress(props.onRoundProgress, phase === 'playing', solved, attempted);
+  useRoundProgress(
+    props.onRoundProgress, phase === 'playing', solved, attempted, attempted > 0 || inputValue !== ''
+  );
+  useScreenTop(phase);
   useKeypadKeyboard(phase === 'playing', {
     onDigit: handleDigitAppend,
     onMinus: () => handleDigitAppend('-'),
@@ -372,7 +381,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
   });
 
   const accuracyPercent =
-    attempted > 0 ? Math.round((solved / attempted) * 100) : 100;
+    attempted > 0 ? Math.round((solved / attempted) * 100) : null;
   const pacePerMinute =
     elapsedSeconds >= 3
       ? Math.round((solved / elapsedSeconds) * 60)
@@ -384,6 +393,7 @@ export function useArithmeticArena(props: ArithmeticArenaProps) {
 
   return {
     ...props,
+    ageTier,
     accuracyPercent, activeSpec, adaptiveDifficulty, adaptiveState,
     allowSignedStrategistSub, attempted, autoSubmit, bestStreak, calibration,
     elapsedSeconds, feedback, finalizeRound, gameId, handleBackspace,

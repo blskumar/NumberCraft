@@ -1,4 +1,5 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as functionsV1 from 'firebase-functions/v1';
 import { onCall, onRequest } from 'firebase-functions/v2/https';
@@ -12,6 +13,7 @@ import {
   withdrawConsent as withdrawConsentImpl,
 } from './consent';
 import { renderConsentPage } from './consent-page';
+import { FIRESTORE_DATABASE_ID } from './limits';
 import { LogMailer, UnconfiguredMailer, type Mailer } from './mailer';
 import { startRound as startRoundImpl, submitScore as submitScoreImpl } from './scores';
 
@@ -31,13 +33,26 @@ function getMailer(): Mailer {
     : new UnconfiguredMailer();
 }
 
+async function userExists(uid: string): Promise<boolean> {
+  try {
+    await getAuth().getUser(uid);
+    return true;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'auth/user-not-found') return false;
+    throw e;
+  }
+}
+
 function deps(): Deps {
+  const emulated = process.env.FUNCTIONS_EMULATOR === 'true';
   return {
-    db: getFirestore(),
+    db: getFirestore(FIRESTORE_DATABASE_ID),
     now: () => Date.now(),
     mailer: getMailer(),
-    consentBaseUrl: process.env.CONSENT_BASE_URL ?? 'https://example.invalid/confirmParentalConsent',
-    archiveSalt: process.env.CONSENT_ARCHIVE_SALT ?? 'dev-only-salt',
+    // Placeholders exist only in the emulator; unset in production means "refuse", not "guess".
+    consentBaseUrl: process.env.CONSENT_BASE_URL ?? (emulated ? 'https://example.invalid/confirmParentalConsent' : ''),
+    archiveSalt: process.env.CONSENT_ARCHIVE_SALT ?? (emulated ? 'dev-only-salt' : ''),
+    userExists,
   };
 }
 

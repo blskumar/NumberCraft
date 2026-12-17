@@ -130,6 +130,7 @@ export default function EndOfSessionModal({
         )}
 
         {/* Next Mastery Seal Progress */}
+        {(summary.nextSeal || summary.allSealsEarned) && (
         <div
           data-testid="session-summary-next-seal"
           className="mt-4 rounded-xl border border-[#E5E0D5] bg-white p-4"
@@ -162,11 +163,12 @@ export default function EndOfSessionModal({
             <div className="flex items-center gap-2.5 text-xs font-semibold text-[#047857]">
               <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                All 12 Studio Mastery Seals unlocked! Outstanding consistency.
+                All Studio Mastery Seals unlocked! Outstanding consistency.
               </span>
             </div>
           )}
         </div>
+        )}
 
         {/* Actions */}
         <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">

@@ -62,7 +62,7 @@ const RULE_SECTIONS: GameRuleSection[] = [
     objective:
       'Solve as many problems accurately as possible before the clock expires—or practice calmly in Untimed Mode—while raising your Adaptive Difficulty Band (Levels 1–5).',
     howToPlay: [
-      'Pick a drill (Addition Attack, Subtraction Sprint, or Multiplication Mastery) and choose a pace: 60s Sprint, 90s Relaxed, or Untimed.',
+      'Pick a drill (Addition Attack, Subtraction Sprint, or Multiplication Mastery) and choose a pace: 90s Relaxed, 60s Standard, 45s Blitz, or Untimed practice (saved on this device, not ranked online).',
       'Type your answer with the keyboard or on-screen keypad and press Enter. Consecutive correct answers build streak multipliers and trigger adaptive level-ups.',
       'Misses show immediate step-by-step mental math feedback without locking you out, and every completed round updates your Performance Dashboard.',
     ],
@@ -98,7 +98,7 @@ const RULE_SECTIONS: GameRuleSection[] = [
         scope: 'Session Modifier (All 3 Drills)',
         rules:
           'Toggle Adaptive Difficulty on to auto-scale problem complexity from Level 1 to Level 5 based on live accuracy, or switch to Untimed Mode to focus purely on accuracy.',
-        tip: 'Keep accuracy at or above 85% across 3 rounds to earn studio accuracy Mastery Seals.',
+        tip: 'Try untimed practice first, then move to a timed pace once your accuracy stays high.',
       },
     ],
     primaryActionLabel: 'Play Addition Attack',
@@ -118,19 +118,19 @@ const RULE_SECTIONS: GameRuleSection[] = [
     howToPlay: [
       'Inspect the Target Number and your tray of numbered ceramic tiles. Each number tile can be placed at most once per expression.',
       'Click tiles and operators (+, −, ×, ÷, parentheses, or powers for Strategists) to assemble your formula. The live evaluator previews your current result using standard order of operations.',
-      'Submit your expression to score full points for an exact match plus an efficiency bonus, then compare your formula against the Expression Solver AI benchmark.',
+      'Submit your expression to score points for an exact match, with a small bonus for using three or more tiles, then compare your formula against the Expression Solver AI benchmark.',
     ],
     tierScaling: {
-      explorers: 'Targets 10–35 · + and − operators',
-      challengers: 'Targets 30–140 · +, −, ×, ÷ and parentheses ( )',
-      strategists: 'Targets 60–320 · All 4 operations, parentheses, and exponents',
+      explorers: 'Small targets (up to about 60) · +, −, × and parentheses',
+      challengers: 'Targets up to about 150 · +, −, ×, ÷ and parentheses ( )',
+      strategists: 'Targets up to about 250 · All 4 operations, parentheses, and squares',
     },
     variations: [
       {
         name: 'Solo Foundry (Exact Forge)',
         scope: 'Self-Paced Expression Crafting',
         rules:
-          'Take your time crafting the cleanest exact equation for each target across a 5-round set. Exact matches award full credit and efficiency bonuses for compact formulas.',
+          'Take your time crafting an exact equation for each target across a 5-round set. Exact matches award full credit, with a small bonus for using three or more tiles.',
         tip: 'Check if a large tile multiplied by a small sum lands within 1–5 of the target first.',
       },
       {
@@ -241,10 +241,10 @@ const RULE_SECTIONS: GameRuleSection[] = [
         tip: 'Avoid abundant numbers (like 12, 24, or 36) until most of their factors are already gone from the board.',
       },
       {
-        name: 'vs. Minimax AI · Pass-and-Play · Online Rooms',
+        name: 'vs. Minimax AI · Pass-and-Play',
         scope: 'Turn-Based Competitive Modes',
         rules:
-          'Alternate turns against Numbercraft’s deterministic Alpha-Beta Minimax strategist, share one screen locally with a friend, or host a 6-character Online Room code.',
+          'Alternate turns against Numbercraft’s deterministic Alpha-Beta Minimax strategist, or share one screen locally with a friend. Online rooms are not available yet.',
         tip: 'Look one move ahead: sometimes taking a modest composite tile denies your opponent a massive factor-free tile next turn.',
       },
     ],
@@ -257,10 +257,10 @@ const RULE_SECTIONS: GameRuleSection[] = [
     subtitle:
       'One shared daily math edition per calendar day with four rotating puzzle archetypes and streak tracking.',
     objective:
-      'Crack all 3 sequential clues inside the 90-second chronometer to unlock today’s vault, earn streak bonuses, and add an emerald bar to your 30-day consistency chart.',
+      'Crack all 3 sequential clues before the timer runs out to unlock today’s vault, keep your streak going, and add a bar to your 30-day consistency chart.',
     howToPlay: [
       'Open Today’s Daily Challenge—every student gets the exact same numbered edition for today’s calendar date, scaled to their active age tier.',
-      'Solve Step 1, Step 2, and Step 3 before the 90-second chronometer runs out. Optional hints are available if you get stuck, with a small score deduction.',
+      'Solve Step 1, Step 2, and Step 3 before the timer runs out (the limit depends on your age tier). Optional hints are available if you get stuck, with a small score deduction.',
       'Solving consecutive calendar days grows your Daily Streak counter, unlocks Daily Mastery Seals, and logs directly into your 30-Day Consistency Chart.',
     ],
     tierScaling: {

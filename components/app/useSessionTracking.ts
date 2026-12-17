@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioTab } from '@/components/TopNav';
+import type { RoundProgress } from '@/components/arena/useRoundProgress';
 import { isActiveGameTab, type ArenaSessionStats } from '@/lib/session-tracker';
 
 const EMPTY_ACCUMULATOR = () => ({
@@ -20,15 +21,23 @@ export function useSessionTracking(activeTab: StudioTab) {
   const sessionAccumulatorRef = useRef(EMPTY_ACCUMULATOR());
 
   // Unrecorded round in flight (arenas report snapshots; see useRoundProgress)
-  const roundProgressRef = useRef({ solved: 0, attempted: 0 });
-  const handleRoundProgress = useCallback(
-    (p: { solved: number; attempted: number }) => {
-      roundProgressRef.current = p;
-    },
-    []
-  );
+  const roundProgressRef = useRef({ solved: 0, attempted: 0, touched: false });
+  const roundActiveRef = useRef(false);
+  const handleRoundProgress = useCallback((p: RoundProgress) => {
+    roundProgressRef.current = p;
+    roundActiveRef.current = p.active;
+  }, []);
 
   const inActiveGameArena = isActiveGameTab(activeTab);
+
+  // Reload, close and the plain footer links leave the page: ask first when a move would be lost.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (inActiveGameArena && roundProgressRef.current.touched) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [inActiveGameArena]);
 
   useEffect(() => {
     if (!inActiveGameArena || pendingLeaveTab !== null) return;
@@ -40,7 +49,8 @@ export function useSessionTracking(activeTab: StudioTab) {
 
   const resetArenaSession = useCallback(() => {
     setSessionElapsedSeconds(0);
-    roundProgressRef.current = { solved: 0, attempted: 0 };
+    roundProgressRef.current = { solved: 0, attempted: 0, touched: false };
+    roundActiveRef.current = false;
     sessionAccumulatorRef.current = EMPTY_ACCUMULATOR();
   }, []);
 
@@ -49,6 +59,7 @@ export function useSessionTracking(activeTab: StudioTab) {
     sessionElapsedSeconds,
     sessionAccumulatorRef,
     roundProgressRef,
+    roundActiveRef,
     handleRoundProgress,
     resetArenaSession,
     pendingLeaveTab,

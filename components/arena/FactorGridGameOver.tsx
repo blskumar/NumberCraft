@@ -165,7 +165,7 @@ export default function FactorGridGameOver({ r }: { r: FactorGridCtx }) {
                 }
                 className="rounded-xl border border-[#D8D0C0] bg-[#FAF8F4] px-4 py-2.5 text-sm font-semibold text-[#1C232B] hover:border-[#1D4ED8] transition-colors whitespace-nowrap"
               >
-                {guestTrialLocked ? 'Back to Studio' : 'Change Mode'}
+                {guestTrialLocked ? 'Back to Games' : 'Change Mode'}
               </button>
             </div>
           </motion.div>

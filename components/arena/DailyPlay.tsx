@@ -73,7 +73,7 @@ export default function DailyPlay({ r }: { r: DailyCtx }) {
                 className="inline-flex items-center gap-1 rounded-lg border border-[#D8D1C4] bg-white px-3 py-2 text-xs font-semibold text-[#1C232B] hover:border-[#B45309] hover:text-[#B45309] whitespace-nowrap"
               >
                 <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                Hint (H)
+                Hint<span className="pointer-coarse:hidden"> (H)</span>
               </button>
             </div>
           </div>
@@ -193,7 +193,7 @@ export default function DailyPlay({ r }: { r: DailyCtx }) {
             </motion.div>
 
             {/* Ceramic Keypad */}
-            <div className="mx-auto mt-6 w-full max-w-xs">
+            <div className="mx-auto mt-6 w-full max-w-xs" onMouseDown={(e) => e.preventDefault()}>
               <div className="grid grid-cols-3 gap-2">
                 {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
                   <button

@@ -40,6 +40,9 @@ export default function MasteryNotebook({
   const [modeFilter, setModeFilter] = useState<ModeFilter>('all');
   const [tierFilter, setTierFilter] = useState<TierFilter>('all');
 
+  // Long histories made the Notebook slow to open on weak phones, so rows render on request.
+  const [showAllRows, setShowAllRows] = useState(false);
+
   const hasSampleData = useMemo(
     () => matches.some((m) => isSampleMatch(m)),
     [matches]
@@ -60,7 +63,11 @@ export default function MasteryNotebook({
 
   const gamesPlayed = filteredMatches.length;
   const wins = filteredMatches.filter((m) => m.result === 'win').length;
-  const bestScore = filteredMatches.reduce(
+  // Factor Grid records carry no title or 'Factor Grid'; other games score on different scales.
+  const factorMatches = filteredMatches.filter(
+    (m) => !m.gameTitle || m.gameTitle === 'Factor Grid'
+  );
+  const bestScore = factorMatches.reduce(
     (max, m) => (m.playerScore > max ? m.playerScore : max),
     0
   );
@@ -150,7 +157,7 @@ export default function MasteryNotebook({
           },
           {
             label: 'Best Factor Score',
-            value: gamesPlayed > 0 ? String(bestScore) : '—',
+            value: factorMatches.length > 0 ? String(bestScore) : '—',
             sub: 'Highest single board',
           },
           {
@@ -262,7 +269,7 @@ export default function MasteryNotebook({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1EDE4]">
-                {filteredMatches.map((m) => (
+                {(showAllRows ? filteredMatches : filteredMatches.slice(0, 25)).map((m) => (
                   <tr key={m.id}>
                     <td className="py-3 pr-4">
                       <span className="font-semibold text-[#1C232B]">
@@ -334,6 +341,15 @@ export default function MasteryNotebook({
                 ))}
               </tbody>
             </table>
+            {!showAllRows && filteredMatches.length > 25 && (
+              <button
+                type="button"
+                onClick={() => setShowAllRows(true)}
+                className="mt-3 min-h-[44px] text-xs font-semibold text-[#1D4ED8] underline underline-offset-2"
+              >
+                Show all {filteredMatches.length} matches
+              </button>
+            )}
           </div>
         )}
       </section>

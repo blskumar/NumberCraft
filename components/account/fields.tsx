@@ -86,7 +86,7 @@ export function PasswordField({
           type="button"
           onClick={onToggle}
           aria-label={show ? 'Hide password' : 'Show password'}
-          className="absolute right-2.5 top-2 text-[#5A6572] hover:text-[#1C232B]"
+          className="absolute inset-y-0 right-1 flex items-center px-1.5 text-[#5A6572] hover:text-[#1C232B]"
         >
           {show ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />

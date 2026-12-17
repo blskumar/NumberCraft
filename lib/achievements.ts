@@ -330,6 +330,8 @@ export function evaluateAchievements(
   persistedEarned: EarnedBadgeRecord[] = [],
   dailyCompletions: DailyChallengeCompletion[] = []
 ): AchievementEvaluation {
+  // Sample daily history is for the demo charts only; it never earns seals.
+  const realDaily = dailyCompletions.filter((c) => !c.isSample);
   const hasSampleMatches = allMatches.some((m) => isSampleMatch(m));
   // Strictly exclude synthetic sample data and non-Factor-Grid matches from Factor Grid Mastery Seals (G3)
   const realMatches = sortChronological(
@@ -440,13 +442,13 @@ export function evaluateAchievements(
     }
   }
 
-  const bestBoardSharePercent = Math.min(100, Math.round(bestBoardShare * 100));
+  const bestBoardSharePercent = Math.min(100, Math.floor(bestBoardShare * 100));
 
   // Evaluate Daily Math Challenge badges chronologically
-  const solvedDailies = [...dailyCompletions]
+  const solvedDailies = [...realDaily]
     .filter((c) => c.solved)
     .sort((a, b) => (a.dateKey < b.dateKey ? -1 : 1));
-  const dailyStats = computeDailyStreakStats(dailyCompletions);
+  const dailyStats = computeDailyStreakStats(realDaily);
   const firstDaily = solvedDailies[0] ?? null;
   const lightningDaily =
     solvedDailies.find(

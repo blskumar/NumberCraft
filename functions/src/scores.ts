@@ -14,6 +14,7 @@ import {
   ARITHMETIC_MIN_SECONDS_PER_ANSWER,
   ARITHMETIC_PACE_SECONDS,
   ARITHMETIC_UNTIMED_MAX_SECONDS,
+  BOARD_UTC_OFFSET_MINUTES,
   DAILY_HARD_MAX,
   DAILY_TIME_LIMITS,
   FACTOR_BOARD_MAX,
@@ -23,7 +24,9 @@ import {
   ODDS_HARD_MAX,
   ODDS_P99,
   RATE,
+  RATE_TTL_MS,
   ROUND_TTL_MS,
+  SCORE_TTL_MS,
   TIERS,
   factorGridHardMax,
   type GameId,
@@ -31,13 +34,14 @@ import {
 } from './limits';
 import { replayFactorGridSolo } from './replay';
 import { suggestSafeName, validateDisplayName } from './shared/name-moderation';
-import { requireAuth, requireConsent, type AuthLike, type Deps } from './common';
+import { assertConsent, requireAuth, requireConsent, type AuthLike, type Deps } from './common';
 
 const ROUND_ID_RE = /^[a-f0-9]{24}$/;
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const boardDayOf = (ms: number) => dayOf(ms + BOARD_UTC_OFFSET_MINUTES * 60_000);
 
 export async function startRound(deps: Deps, auth: AuthLike | undefined, data: unknown) {
   const { uid } = requireAuth(auth);
@@ -62,7 +66,7 @@ export async function startRound(deps: Deps, auth: AuthLike | undefined, data: u
     if (starts >= RATE.startsPerDay) throw new HttpsError('resource-exhausted', 'daily-round-cap');
     tx.set(
       rl,
-      { day, starts: starts + 1, submits: same ? cur.submits ?? 0 : 0, lastStartMs: now },
+      { day, starts: starts + 1, submits: same ? cur.submits ?? 0 : 0, lastStartMs: now, expiresAt: Timestamp.fromMillis(now + RATE_TTL_MS) },
       { merge: true }
     );
   });
@@ -94,6 +98,8 @@ export async function startRound(deps: Deps, auth: AuthLike | undefined, data: u
 interface Verdict {
   error?: string;
   flags: string[];
+  /** Valid, but cannot be verified well enough to be ranked. */
+  offBoard?: boolean;
 }
 
 function checkAccuracy(accuracy: number, expected: number): boolean {
@@ -124,14 +130,17 @@ export function judgeScore(
     if (bestStreak !== null && (bestStreak < 0 || bestStreak > solved)) return bad('bad-stats');
     const paceSecs = untimed
       ? ARITHMETIC_UNTIMED_MAX_SECONDS
-      : ARITHMETIC_PACE_SECONDS[stats.pace as keyof typeof ARITHMETIC_PACE_SECONDS];
+      : Object.hasOwn(ARITHMETIC_PACE_SECONDS, String(stats.pace))
+        ? ARITHMETIC_PACE_SECONDS[stats.pace as keyof typeof ARITHMETIC_PACE_SECONDS]
+        : undefined;
     if (!paceSecs) return bad('bad-stats');
     if (duration > paceSecs + 3) return bad('bad-stats');
     const expectedAcc = attempted === 0 ? 0 : Math.round((solved / attempted) * 100);
     if (!checkAccuracy(accuracy, expectedAcc)) return bad('accuracy-mismatch');
     if (score > solved * ARITHMETIC_MAX_POINTS_PER_ANSWER) return bad('score-too-high');
-    // Speed: answers cannot outrun a human, nor the wall clock.
-    if (solved * ARITHMETIC_MIN_SECONDS_PER_ANSWER > Math.max(duration, elapsedSeconds) + 2) {
+    // Speed: answers must fit both the played duration and the wall clock, so
+    // holding a round open buys no extra answers.
+    if (solved * ARITHMETIC_MIN_SECONDS_PER_ANSWER > Math.min(duration, elapsedSeconds) + 2) {
       return bad('impossible-speed');
     }
     // The round token starts before the player presses Start, so server elapsed
@@ -139,7 +148,8 @@ export function judgeScore(
     if (elapsedSeconds + 3 < duration * 0.9) return bad('too-fast');
     if (solved / duration > ARITHMETIC_FLAG_ANSWERS_PER_SECOND) flags.push('high-answer-rate');
     if (score > 0.85 * solved * ARITHMETIC_MAX_POINTS_PER_ANSWER && solved >= 10) flags.push('near-max-per-answer');
-    return { flags };
+    // Untimed practice has no round length to bound it, so it is never ranked.
+    return { flags, offBoard: untimed };
   }
 
   if (gameId === 'daily-challenge') {
@@ -150,6 +160,7 @@ export function judgeScore(
     if (steps === null || mistakes === null || hints === null || secondsUsed === null) return bad('bad-stats');
     if (steps < 0 || steps > 3 || mistakes < 0 || mistakes > 50 || hints < 0 || hints > 20) return bad('bad-stats');
     if (secondsUsed < 0 || secondsUsed > DAILY_TIME_LIMITS[tier] + 3) return bad('bad-stats');
+    if (stats.solved === true && steps !== 3) return bad('bad-stats');
     if (!checkAccuracy(accuracy, Math.round((steps / (3 + mistakes)) * 100))) return bad('accuracy-mismatch');
     const hard = stats.solved === true ? DAILY_HARD_MAX : steps * 50;
     if (score > hard) return bad('score-too-high');
@@ -242,7 +253,7 @@ export async function submitScore(deps: Deps, auth: AuthLike | undefined, data: 
   // Per-uid daily submission cap (counter shared with startRound).
   const rl = deps.db.doc(`rateLimits/${uid}`);
   const day = dayOf(now);
-  const dateKey = day;
+  const dateKey = boardDayOf(now);
   const scoreId = `${uid}_${gameId}_${dateKey}`;
   const scoreRef = deps.db.doc(`gameScores/${scoreId}`);
 
@@ -254,19 +265,32 @@ export async function submitScore(deps: Deps, auth: AuthLike | undefined, data: 
   const nameBlocked = !nameCheck.ok;
 
   const result = await deps.db.runTransaction(async (tx) => {
-    const [r, rlSnap, prev] = await Promise.all([tx.get(roundRef), tx.get(rl), tx.get(scoreRef)]);
+    const [r, rlSnap, prev, consent] = await Promise.all([
+      tx.get(roundRef),
+      tx.get(rl),
+      tx.get(scoreRef),
+      tx.get(deps.db.doc(`consents/${uid}`)),
+    ]);
+    // Re-checked inside the transaction: a withdrawal cannot slip in before the write.
+    assertConsent(consent.data());
     if (!r.exists || r.data()?.status !== 'open') throw new HttpsError('failed-precondition', 'round-closed');
     const rlData = rlSnap.exists ? rlSnap.data()! : {};
     const submits = rlData.day === day ? (rlData.submits as number) ?? 0 : 0;
     if (submits >= RATE.submitsPerDay) throw new HttpsError('resource-exhausted', 'daily-submit-cap');
     tx.set(
       rl,
-      { day, submits: submits + 1, starts: rlData.day === day ? rlData.starts ?? 0 : 0 },
+      { day, submits: submits + 1, starts: rlData.day === day ? rlData.starts ?? 0 : 0, expiresAt: Timestamp.fromMillis(now + RATE_TTL_MS) },
       { merge: true }
     );
     tx.update(roundRef, { status: 'closed', closedAt: nowTs, score });
     const best = prev.exists ? (prev.data()!.score as number) : -1;
-    if (best >= score) return { saved: false, best };
+    const improves =
+      score > best || (score === best && accuracyPercent > (prev.data()!.accuracyPercent as number));
+    if (verdict.offBoard || !improves) {
+      // A rename reaches the board even when the score does not change.
+      if (prev.exists && prev.data()!.displayName !== displayName) tx.update(scoreRef, { displayName });
+      return { saved: false, best: Math.max(best, 0) };
+    }
     tx.set(scoreRef, {
       uid,
       displayName,
@@ -277,6 +301,7 @@ export async function submitScore(deps: Deps, auth: AuthLike | undefined, data: 
       accuracyPercent,
       dateKey,
       createdAt: nowTs,
+      expiresAt: Timestamp.fromMillis(now + SCORE_TTL_MS),
     });
     return { saved: true, best: score };
   });

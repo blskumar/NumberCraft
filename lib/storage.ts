@@ -1,5 +1,6 @@
 import { ARITHMETIC_GAMES } from './arithmetic-engine';
 import { clampDailyProblemGoal, DAILY_PROBLEM_GOAL } from './daily-goal';
+import { DAILY_RUN_KEY } from './daily-run';
 import { clearGuestTrialUsage } from './guest-trial';
 import { isValidThemePreference, loadThemePreference, saveThemePreference } from './theme';
 import type {
@@ -31,6 +32,13 @@ function capKeepingRealFirst<T>(items: T[], isSample: (x: T) => boolean, maxReal
 const isSampleMatchRecord = (m: MatchRecord) => typeof m?.id === 'string' && m.id.startsWith('sample-');
 const capMatches = (m: MatchRecord[]) => capKeepingRealFirst(m, isSampleMatchRecord, MAX_STORED_MATCHES);
 const capDaily = (d: DailyChallengeCompletion[]) => capKeepingRealFirst(d, (c) => c.isSample === true, MAX_STORED_DAILY);
+
+const backupKey = (key: string) => `${key}_backup`;
+
+/** The next save drops records that fail validation, so keep the first original that had any. */
+function backUpOnce(key: string, raw: string): void {
+  if (window.localStorage.getItem(backupKey(key)) === null) safeWrite(backupKey(key), raw);
+}
 
 function safeWrite(key: string, value: string): boolean {
   try {
@@ -108,7 +116,7 @@ export function loadProfile(): StudentProfile {
           : null,
       displayName:
         typeof parsed.displayName === 'string' && parsed.displayName.trim()
-          ? parsed.displayName.trim().slice(0, 28).replace(/[�-�]$/, '')
+          ? parsed.displayName.trim().slice(0, 28).replace(/[\uD800-\uDBFF]$/, '')
           : DEFAULT_PROFILE.displayName,
       ageTier:
         parsed.ageTier === 'explorers' ||
@@ -156,6 +164,9 @@ export function clearAllLocalProgress(
     window.localStorage.removeItem(MATCHES_KEY);
     window.localStorage.removeItem(BADGES_KEY);
     window.localStorage.removeItem(DAILY_KEY);
+    window.localStorage.removeItem(DAILY_RUN_KEY);
+    window.localStorage.removeItem(backupKey(MATCHES_KEY));
+    window.localStorage.removeItem(backupKey(DAILY_KEY));
   } catch {
     // Ignore storage errors
   }
@@ -187,18 +198,25 @@ function isValidArithmeticMeta(a: unknown): boolean {
   );
 }
 
+/** Stored objects are rendered field by field, so a nested object in any of them crashes the screen. */
+const isFlat = (o: unknown) =>
+  !!o && typeof o === 'object' && Object.values(o).every((v) => v === null || typeof v !== 'object');
+const isScore = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e9;
+
 function isValidMatchRecord(m: unknown): m is MatchRecord {
   if (!m || typeof m !== 'object') return false;
   const r = m as Record<string, unknown>;
   return (
     typeof r.id === 'string' &&
     typeof r.gameTitle === 'string' &&
-    (r.arithmeticMeta === undefined || isValidArithmeticMeta(r.arithmeticMeta)) &&
-    (r.dailyMeta === undefined || (!!r.dailyMeta && typeof r.dailyMeta === 'object')) &&
+    (r.arithmeticMeta === undefined ||
+      (isValidArithmeticMeta(r.arithmeticMeta) && isFlat(r.arithmeticMeta))) &&
+    (r.dailyMeta === undefined || isFlat(r.dailyMeta)) &&
+    (r.opponentName === undefined || typeof r.opponentName === 'string') &&
     typeof r.playedAt === 'string' &&
-    typeof r.playerScore === 'number' &&
-    typeof r.opponentScore === 'number' &&
-    typeof r.primesClaimed === 'number' &&
+    isScore(r.playerScore) &&
+    isScore(r.opponentScore) &&
+    isScore(r.primesClaimed) &&
     typeof r.tier === 'string' && TIERS.includes(r.tier) &&
     typeof r.mode === 'string' && MODES.includes(r.mode) &&
     typeof r.result === 'string' && RESULTS.includes(r.result)
@@ -222,6 +240,12 @@ function isValidDailyCompletion(c: unknown): c is DailyChallengeCompletion {
   );
 }
 
+/** Keeps the first of each id in one pass (a findIndex scan is quadratic on large stored histories). */
+function uniqueById() {
+  const seen = new Set<string>();
+  return (m: MatchRecord) => !seen.has(m.id) && !!seen.add(m.id);
+}
+
 export function loadMatches(): MatchRecord[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -229,11 +253,9 @@ export function loadMatches(): MatchRecord[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return capMatches(
-      (parsed as unknown[])
-        .filter(isValidMatchRecord)
-        .filter((m, i, all) => all.findIndex((o) => o.id === m.id) === i)
-    );
+    const valid = (parsed as unknown[]).filter(isValidMatchRecord);
+    if (valid.length < parsed.length) backUpOnce(MATCHES_KEY, raw);
+    return capMatches(valid.filter(uniqueById()));
   } catch {
     return [];
   }
@@ -319,7 +341,11 @@ export function loadDailyCompletions(): DailyChallengeCompletion[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return capDaily((parsed as unknown[]).filter(isValidDailyCompletion));
+    return capDaily((parsed as unknown[]).filter((c): c is DailyChallengeCompletion => {
+          const ok = isValidDailyCompletion(c);
+          if (!ok) backUpOnce(DAILY_KEY, raw);
+          return ok;
+        }));
   } catch {
     return [];
   }
@@ -338,7 +364,7 @@ export function upsertDailyCompletion(
   const existing = loadDailyCompletions();
   const prior = existing.find((c) => c.dateKey === completion.dateKey);
   // A later failed replay must not erase a solved day (and its streak).
-  if (prior?.solved && !completion.solved) return existing;
+  if (prior?.solved && !prior.isSample && !completion.solved) return existing;
   const filtered = existing.filter((c) => c.dateKey !== completion.dateKey);
   const next = capDaily(
     [completion, ...filtered].sort((a, b) => (a.dateKey < b.dateKey ? 1 : -1))

@@ -7,12 +7,14 @@ export default function FactorGridToolbar({ r }: { r: FactorGridCtx }) {
     aiThinking, game, handleRequestHint, onToggleSound, setStage, soundEnabled,
     spec, startNewMatch,
   } = r;
+  const confirmDiscard = () =>
+    game.status !== 'playing' || game.moves.length === 0 || window.confirm('Discard this board?');
   return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DCCF] pb-4">
         <div className="flex items-center gap-4">
           <button
             type="button"
-            onClick={() => setStage('setup')}
+            onClick={() => confirmDiscard() && setStage('setup')}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5A6572] hover:text-[#1C232B] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -49,7 +51,7 @@ export default function FactorGridToolbar({ r }: { r: FactorGridCtx }) {
           <button
             type="button"
             onClick={onToggleSound}
-            aria-label={soundEnabled ? 'Mute game sounds' : 'Unmute game sounds'}
+            aria-label={soundEnabled ? 'Sound On: mute game sounds' : 'Muted: unmute game sounds'}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D0C0] bg-white px-3 py-2 text-xs font-semibold text-[#1C232B] shadow-[0_2px_0_#E5DEC9] hover:border-[#1D4ED8] transition-all whitespace-nowrap"
           >
             {soundEnabled ? (
@@ -64,7 +66,7 @@ export default function FactorGridToolbar({ r }: { r: FactorGridCtx }) {
 
           <button
             type="button"
-            onClick={() => startNewMatch()}
+            onClick={() => confirmDiscard() && startNewMatch()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D0C0] bg-white px-3 py-2 text-xs font-semibold text-[#1C232B] shadow-[0_2px_0_#E5DEC9] hover:border-[#1D4ED8] transition-all whitespace-nowrap"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

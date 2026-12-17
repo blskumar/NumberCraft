@@ -101,7 +101,8 @@ export function useStudioNavigation({
       const idleVisit =
         sessionAccumulatorRef.current.problemsAttempted === 0 &&
         sessionAccumulatorRef.current.matchesRecorded === 0 &&
-        inFlight.attempted === 0;
+        inFlight.attempted === 0 &&
+        !inFlight.touched;
       if (isActiveGameTab(activeTab) && !idleVisit) {
         const acc = sessionAccumulatorRef.current;
         const summary = buildEndOfSessionSummary({
@@ -198,6 +199,7 @@ export function useStudioNavigation({
 
   return {
     activeArithmeticGame,
+    setActiveArithmeticGame,
     activeTabA11y,
     tabAnnouncement,
     requestNavigateTab,

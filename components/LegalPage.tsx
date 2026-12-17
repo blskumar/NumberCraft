@@ -21,7 +21,7 @@ export default function LegalPage({ title, intro, sections }: Props) {
     >
       <Link
         href="/"
-        className="text-xs font-semibold text-[#1D4ED8] underline underline-offset-2"
+        className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#1D4ED8] underline underline-offset-2"
       >
         Back to NumberCraft
       </Link>

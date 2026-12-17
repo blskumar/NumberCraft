@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import FirebaseErrorBoundary from '@/components/FirebaseErrorBoundary';
 import NumbercraftApp from '@/components/NumbercraftApp';
+import { getLocalDateKey } from '@/lib/daily-challenge';
 
 export default function HomePage() {
   return (
@@ -12,7 +13,8 @@ export default function HomePage() {
           </div>
         }
       >
-        <NumbercraftApp />
+        {/* Server date for the first render, so it matches the browser's hydration pass. */}
+        <NumbercraftApp serverDateKey={getLocalDateKey()} />
       </Suspense>
     </FirebaseErrorBoundary>
   );
